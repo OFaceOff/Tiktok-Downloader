@@ -465,7 +465,8 @@
                             <h3 class="text-xl font-bold text-white" data-i18n="tech_4_title">Internacionalização</h3>
                         </div>
                         <p class="text-slate-400 leading-relaxed" data-i18n="tech_4_desc">O script detecta o idioma do
-                            seu navegador nativamente adaptando-se para Português ou Inglês.</p>
+                            seu navegador automaticamente, e você também pode fixar Português ou Inglês manualmente
+                            pelo menu do Tampermonkey.</p>
                     </div>
                     <div
                         class="glass-card p-8 rounded-3xl hover:bg-white/[0.03] transition-all duration-300 group hover:border-white/20 hover:shadow-[0_0_30px_rgba(255,255,255,0.05)] border-t border-white/5">
@@ -511,6 +512,17 @@
                         </div>
                         <p class="text-slate-400 leading-relaxed" data-i18n="tech_8_desc">Um botão extra na barra deixa
                             você também baixar a miniatura do vídeo junto com o arquivo principal.</p>
+                    </div>
+                    <div
+                        class="glass-card p-8 rounded-3xl hover:bg-white/[0.03] transition-all duration-300 group hover:border-white/20 hover:shadow-[0_0_30px_rgba(255,255,255,0.05)] border-t border-white/5">
+                        <div class="flex items-center gap-4 mb-4">
+                            <div
+                                class="bg-white/5 p-3 rounded-xl border border-white/5 group-hover:scale-110 transition-transform">
+                                <i data-lucide="move" class="w-6 h-6 text-green-400"></i></div>
+                            <h3 class="text-xl font-bold text-white" data-i18n="tech_9_title">Posição Livre</h3>
+                        </div>
+                        <p class="text-slate-400 leading-relaxed" data-i18n="tech_9_desc">Segure e arraste o botão
+                            principal para mover a barra para qualquer canto da tela, caso ela esteja tampando algo.</p>
                     </div>
                 </div>
             </section>
@@ -581,6 +593,38 @@
                             <div class="pb-6" data-i18n="faq_4_a">Sim. Ao abrir um post de foto, o script detecta
                                 automaticamente e mostra um seletor para você escolher quais fotos baixar, ou baixar
                                 todas de uma vez.</div>
+                        </div>
+                    </div>
+                    <div class="glass-card rounded-2xl overflow-hidden border-t border-white/5 faq-item">
+                        <button
+                            class="w-full text-left px-6 py-5 flex justify-between items-center hover:bg-white/[0.02]"
+                            onclick="toggleFaq(this)">
+                            <span class="font-bold text-lg text-white" data-i18n="faq_5_q">Como eu mudo o idioma
+                                manualmente?</span>
+                            <i data-lucide="chevron-down"
+                                class="w-5 h-5 text-slate-400 transition-transform duration-300 icon"></i>
+                        </button>
+                        <div
+                            class="px-6 text-slate-400 leading-relaxed max-h-0 opacity-0 overflow-hidden transition-all duration-300 content">
+                            <div class="pb-6" data-i18n="faq_5_a">Clique no ícone do Tampermonkey na barra do
+                                navegador, abra o menu do Tik Downloader e escolha a opção de idioma. Ela alterna
+                                entre Automático, Português e Inglês, recarregando a página para aplicar.</div>
+                        </div>
+                    </div>
+                    <div class="glass-card rounded-2xl overflow-hidden border-t border-white/5 faq-item">
+                        <button
+                            class="w-full text-left px-6 py-5 flex justify-between items-center hover:bg-white/[0.02]"
+                            onclick="toggleFaq(this)">
+                            <span class="font-bold text-lg text-white" data-i18n="faq_6_q">O ícone está tampando algo
+                                na tela, posso movê-lo?</span>
+                            <i data-lucide="chevron-down"
+                                class="w-5 h-5 text-slate-400 transition-transform duration-300 icon"></i>
+                        </button>
+                        <div
+                            class="px-6 text-slate-400 leading-relaxed max-h-0 opacity-0 overflow-hidden transition-all duration-300 content">
+                            <div class="pb-6" data-i18n="faq_6_a">Sim. Segure e arraste o botão principal para
+                                qualquer lugar da tela. A posição escolhida fica salva para as próximas visitas, e dá
+                                para resetar pelo menu do Tampermonkey a qualquer momento.</div>
                         </div>
                     </div>
                 </div>
@@ -680,7 +724,7 @@
                         <pre><code id="source-code-block">// ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.1.1
+// @version      1.1.2
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -693,6 +737,8 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_download
+// @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @connect      raw.githubusercontent.com
 // @connect      www.tikwm.com
 // @noframes
@@ -800,7 +846,10 @@
             url: `${CONFIG.REPO_URL}?t=${Date.now()}`,
             timeout: 15000,
             onload: (res) =&gt; {
-                if (res.status !== 200) return;
+                if (res.status !== 200) {
+                    console.warn('[TikDownloader] Unexpected status checking for updates:', res.status);
+                    return;
+                }
 
                 const code = res.responseText;
                 if (!isValidCore(code)) return;
@@ -919,7 +968,7 @@
                 tech_3_title: "Tratamento de Erros",
                 tech_3_desc: "Usamos UI de Toast integrada para informar se o vídeo foi deletado, é privado ou se houve erro de rede.",
                 tech_4_title: "Internacionalização",
-                tech_4_desc: "O script detecta o idioma do seu navegador nativamente adaptando-se para Português ou Inglês.",
+                tech_4_desc: "O script detecta o idioma do seu navegador automaticamente, e você também pode fixar Português ou Inglês manualmente pelo menu do Tampermonkey.",
                 tech_5_title: "Extração Dinâmica",
                 tech_5_desc: "O arquivo não é salvo como 'video.mp4'. Usamos Regex para extrair o @usuario para uma nomenclatura perfeita.",
                 tech_6_title: "Transparente",
@@ -928,6 +977,8 @@
                 tech_7_desc: "Detecta posts de foto (slideshow) automaticamente e abre um seletor para escolher quais fotos baixar, ou baixar todas de uma vez.",
                 tech_8_title: "Miniatura Opcional",
                 tech_8_desc: "Um botão extra na barra deixa você também baixar a miniatura do vídeo junto com o arquivo principal.",
+                tech_9_title: "Posição Livre",
+                tech_9_desc: "Segure e arraste o botão principal para mover a barra para qualquer canto da tela, caso ela esteja tampando algo.",
                 faq_title: "Dúvidas Frequentes",
                 faq_1_q: "Isso funciona no celular?",
                 faq_1_a: "O script foi desenhado para navegadores Desktop (Chrome, Edge, Firefox, Safari) utilizando extensões gerenciadoras. Navegadores mobile padrão geralmente não suportam extensões como Tampermonkey nativamente.",
@@ -937,6 +988,10 @@
                 faq_3_a: "O código fonte muda frequentemente para acompanhar as atualizações do TikTok. O Loader faz a atualização silenciosa para você não precisar reinstalar manualmente.",
                 faq_4_q: "Funciona com fotos (slideshow)?",
                 faq_4_a: "Sim. Ao abrir um post de foto, o script detecta automaticamente e mostra um seletor para você escolher quais fotos baixar, ou baixar todas de uma vez.",
+                faq_5_q: "Como eu mudo o idioma manualmente?",
+                faq_5_a: "Clique no ícone do Tampermonkey na barra do navegador, abra o menu do Tik Downloader e escolha a opção de idioma. Ela alterna entre Automático, Português e Inglês, recarregando a página para aplicar.",
+                faq_6_q: "O ícone está tampando algo na tela, posso movê-lo?",
+                faq_6_a: "Sim. Segure e arraste o botão principal para qualquer lugar da tela. A posição escolhida fica salva para as próximas visitas, e dá para resetar pelo menu do Tampermonkey a qualquer momento.",
                 tut_title: "Instalação Simples.",
                 tut_subtitle: "Nós usamos a arquitetura de <strong>Client Loader (Stub)</strong>.<br/>Você instala apenas um cabeçalho pequeno que busca sempre a versão mais recente e segura direto do nosso GitHub.",
                 tut_1_title: "1. O Motor de Execução",
@@ -996,7 +1051,7 @@
                 tech_3_title: "Error Handling",
                 tech_3_desc: "We use an integrated Toast UI to inform if the video was deleted, is private, or if a network error occurred.",
                 tech_4_title: "Internationalization",
-                tech_4_desc: "The script natively detects your browser language, adapting to Portuguese or English.",
+                tech_4_desc: "The script detects your browser language automatically, and you can also pin it to Portuguese or English manually from the Tampermonkey menu.",
                 tech_5_title: "Dynamic Extraction",
                 tech_5_desc: "The file is not saved as 'video.mp4'. We use Regex to extract the @user for perfect naming.",
                 tech_6_title: "Transparent",
@@ -1005,6 +1060,8 @@
                 tech_7_desc: "Automatically detects photo (slideshow) posts and opens a picker so you can choose which photos to download, or grab them all at once.",
                 tech_8_title: "Optional Thumbnail",
                 tech_8_desc: "An extra button in the toolbar lets you also download the video's thumbnail alongside the main file.",
+                tech_9_title: "Free Positioning",
+                tech_9_desc: "Hold and drag the main button to move the whole toolbar to any corner of the screen if it is covering something.",
                 faq_title: "Frequently Asked Questions",
                 faq_1_q: "Does this work on mobile?",
                 faq_1_a: "The script is designed for Desktop browsers (Chrome, Edge, Firefox, Safari) using extension managers. Standard mobile browsers typically don't support extensions like Tampermonkey natively.",
@@ -1014,6 +1071,10 @@
                 faq_3_a: "The source code changes frequently to match TikTok's updates. The Loader updates silently so you don't have to reinstall manually.",
                 faq_4_q: "Does it work with photo posts (slideshows)?",
                 faq_4_a: "Yes. When you open a photo post, the script automatically detects it and shows a picker so you can choose which photos to download, or download them all at once.",
+                faq_5_q: "How do I change the language manually?",
+                faq_5_a: "Click the Tampermonkey icon in your browser toolbar, open the Tik Downloader menu and pick the language option. It cycles through Auto, Portuguese and English, reloading the page to apply the change.",
+                faq_6_q: "The icon is covering something on my screen, can I move it?",
+                faq_6_a: "Yes. Hold and drag the main button anywhere on the screen. The chosen position is saved for your next visits, and you can reset it from the Tampermonkey menu at any time.",
                 tut_title: "Simple Installation.",
                 tut_subtitle: "We use the <strong>Client Loader (Stub)</strong> architecture.<br/>You install only a small header that always fetches the latest and safest version directly from our GitHub.",
                 tut_1_title: "1. The Execution Engine",
