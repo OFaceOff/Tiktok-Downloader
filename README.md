@@ -1,20 +1,27 @@
+<div align="center">
+
 # Tik Downloader
 
-Download TikTok videos without watermark and in HD quality directly from TikTok.
+**Download TikTok videos and photo posts in HD, without watermark, straight from the page.**
 
-Tik Downloader is a modern UserScript that integrates directly into TikTok's interface, allowing you to download videos with a single click.
+[![License: MIT](https://img.shields.io/badge/license-MIT-fe2c55.svg)](LICENSE)
+[![Tampermonkey](https://img.shields.io/badge/requires-Tampermonkey-00485b.svg)](https://www.tampermonkey.net/)
+[![Platform](https://img.shields.io/badge/platform-Desktop%20browsers-333333.svg)](#)
 
-> **⭐ Recommended Installation:** `tikdownloader.client.user.js`
->
-> The Client version automatically keeps Tik Downloader updated with the latest releases from GitHub.
+[🌐 Landing page](https://ofaceoff.github.io/Tiktok-Downloader/) · [📥 Install (Client, recommended)](https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js) · [Report an issue](https://github.com/OFaceOff/Tiktok-Downloader/issues)
+
+</div>
 
 ---
 
-## 🌎 Select Language
+> **⭐ Recommended install:** `tikdownloader.client.user.js`
+> It bootstraps and keeps itself updated with the latest release straight from this repository, no manual reinstalling needed.
+
+## 🌎 Language
 
 | 🇺🇸 English | 🇧🇷 Português |
-|------------|------------|
-| [Go to English Documentation](#-english) | [Ir para a Documentação em Português](#-português) |
+|---|---|
+| [Jump to English docs](#-english) | [Ir para a documentação em Português](#-português) |
 
 ---
 
@@ -22,57 +29,67 @@ Tik Downloader is a modern UserScript that integrates directly into TikTok's int
 
 ## ✨ Features
 
-- Download TikTok videos without watermark
-- HD video support
-- Download TikTok photo posts (slideshows), with a picker to choose individual photos or download them all
-- Optional one-click download of the video thumbnail alongside the video
-- One-click download directly from TikTok
-- Real-time progress bar
-- Smart file naming
+- Download TikTok videos without watermark, in HD
+- Download photo posts (slideshows), with a picker to choose individual photos or grab them all
+- Optional one-click download of the video's thumbnail alongside the video
+- Movable icon: hold and drag the main button to any corner of the screen if it is covering something, with a one-click reset from the Tampermonkey menu
+- Automatic language detection (Portuguese/English), with a manual override in the Tampermonkey menu for browsers set to a different language than the one you actually speak
+- Real-time progress bar and clear, readable error messages
+- Smart file naming based on the creator's handle and post id
 - Automatic updates through the Client version
 
 ## 📦 Project Structure
 
 ```text
 📦 Tik Downloader
-├── tikdownloader.client.user.js
-└── tikdownloader.user.js
+├── tikdownloader.client.user.js   # Recommended: lightweight loader, keeps itself updated
+└── tikdownloader.user.js          # Standalone: the full downloader, update manually
 ```
 
 ## 📊 Client vs Standalone
 
-| Feature | Client | Standalone |
-|----------|---------|---------|
-| Download without watermark | ✅ | ✅ |
-| HD downloads | ✅ | ✅ |
+| | Client | Standalone |
+|---|:---:|:---:|
+| Download without watermark, HD | ✅ | ✅ |
+| Photo mode, thumbnail, movable icon, language menu | ✅ | ✅ |
 | Automatic updates | ✅ | ❌ |
-| Local cache | ✅ | ❌ |
-
-## ⚙️ Technologies
-
-- JavaScript (ES6+)
-- Tampermonkey
-- TikWM API
-- GM_xmlhttpRequest
-- GM_download
-- GM_setValue
-- GM_getValue
+| Local cache of the downloader code | ✅ | ❌ |
 
 ## 🚀 Installation
 
-1. Install Tampermonkey.
-2. Install `tikdownloader.client.user.js` (recommended).
-3. Open TikTok.
-4. Open a video page.
-5. Click the Tik Downloader button.
+1. Install [Tampermonkey](https://www.tampermonkey.net/) in your browser.
+2. Install [`tikdownloader.client.user.js`](https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js) (recommended).
+3. Open TikTok on desktop.
+4. Open a specific video or photo post.
+5. Click the Tik Downloader button that appears on the page.
+
+## ⚙️ How it works
+
+1. The **Client Loader** runs first. It checks GitHub for the latest version of the core script, caches it locally and runs it, so you are always on the newest build without reinstalling.
+2. The core script reads the public post URL and asks the [TikWM](https://tikwm.com) API for a direct, watermark-free media link.
+3. For a video, it streams the file (and, if you enabled the thumbnail toggle, the cover image) straight to your downloads folder with a live progress bar.
+4. For a photo post, it opens a picker so you choose exactly which photos to keep, or download them all at once.
+
+## 🔐 Permissions used
+
+| Grant | What it's for |
+|---|---|
+| `GM_xmlhttpRequest` | Talking to the TikWM API (and, for the Client, fetching updates from GitHub) |
+| `GM_download` | Saving the video, thumbnail or photos to your computer |
+| `GM_setValue` / `GM_getValue` | Remembering your thumbnail toggle, icon position and language choice locally |
+| `GM_registerMenuCommand` | Adding the language and "reset icon position" options to Tampermonkey's menu |
 
 ## 🔄 Automatic Updates
 
-The Client version automatically checks GitHub for new releases, downloads updates, stores them locally, and keeps the downloader up to date.
+The Client version checks GitHub for new releases, downloads them, stores them locally and runs the newest one automatically, with a small toast notifying you when an update was applied.
 
 ## 🔒 Privacy
 
-Tik Downloader does not collect, store, or share personal information.
+Tik Downloader does not collect, store, or share personal information. Everything runs locally in your browser.
+
+## ⚠️ Limitations
+
+Built for desktop browsers only (Chrome, Edge, Firefox, Safari with an extension manager). It does not work inside the official TikTok mobile app.
 
 ---
 
@@ -80,57 +97,67 @@ Tik Downloader does not collect, store, or share personal information.
 
 ## ✨ Recursos
 
-- Download de vídeos sem marca d'água
-- Suporte a vídeos em HD
-- Download de posts de foto (slideshow) do TikTok, com seletor para escolher fotos individuais ou baixar todas de uma vez
+- Download de vídeos do TikTok sem marca d'água, em HD
+- Download de posts de foto (slideshow), com seletor para escolher fotos individuais ou baixar todas de uma vez
 - Opção de baixar também a miniatura (thumbnail) do vídeo com um clique
-- Download com apenas um clique
-- Barra de progresso em tempo real
-- Nomeação inteligente dos arquivos
+- Ícone móvel: segure e arraste o botão principal para qualquer canto da tela caso ele esteja tampando algo, com reset em um clique pelo menu do Tampermonkey
+- Detecção automática de idioma (Português/Inglês), com opção manual no menu do Tampermonkey para quem usa o navegador em outro idioma mas fala português
+- Barra de progresso em tempo real e mensagens de erro claras
+- Nomeação inteligente dos arquivos com base no usuário e no id do post
 - Atualizações automáticas através da versão Client
 
 ## 📦 Estrutura do Projeto
 
 ```text
 📦 Tik Downloader
-├── tikdownloader.client.user.js
-└── tikdownloader.user.js
+├── tikdownloader.client.user.js   # Recomendado: loader leve, se atualiza sozinho
+└── tikdownloader.user.js          # Standalone: downloader completo, atualize manualmente
 ```
 
 ## 📊 Client vs Standalone
 
-| Recurso | Client | Standalone |
-|----------|---------|---------|
-| Download sem marca d'água | ✅ | ✅ |
-| Download em HD | ✅ | ✅ |
+| | Client | Standalone |
+|---|:---:|:---:|
+| Download sem marca d'água, em HD | ✅ | ✅ |
+| Modo foto, miniatura, ícone móvel, menu de idioma | ✅ | ✅ |
 | Atualizações automáticas | ✅ | ❌ |
-| Cache local | ✅ | ❌ |
-
-## ⚙️ Tecnologias
-
-- JavaScript (ES6+)
-- Tampermonkey
-- API TikWM
-- GM_xmlhttpRequest
-- GM_download
-- GM_setValue
-- GM_getValue
+| Cache local do código do downloader | ✅ | ❌ |
 
 ## 🚀 Instalação
 
-1. Instale o Tampermonkey.
-2. Instale `tikdownloader.client.user.js` (recomendado).
-3. Acesse o TikTok.
-4. Abra um vídeo.
-5. Clique no botão do Tik Downloader.
+1. Instale o [Tampermonkey](https://www.tampermonkey.net/) no seu navegador.
+2. Instale o [`tikdownloader.client.user.js`](https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js) (recomendado).
+3. Acesse o TikTok pelo computador.
+4. Abra um vídeo ou post de foto específico.
+5. Clique no botão do Tik Downloader que aparece na página.
+
+## ⚙️ Como funciona
+
+1. O **Client Loader** roda primeiro. Ele verifica no GitHub a versão mais recente do script principal, guarda em cache local e executa, então você sempre usa a versão mais nova sem precisar reinstalar.
+2. O script principal lê a URL pública do post e consulta a API do [TikWM](https://tikwm.com) para obter o link direto, sem marca d'água.
+3. Para um vídeo, o arquivo (e a miniatura, se o toggle estiver ativado) é baixado direto para sua pasta de downloads, com barra de progresso em tempo real.
+4. Para um post de foto, abre um seletor para você escolher exatamente quais fotos manter, ou baixar todas de uma vez.
+
+## 🔐 Permissões usadas
+
+| Permissão | Para que serve |
+|---|---|
+| `GM_xmlhttpRequest` | Conversar com a API do TikWM (e, no Client, buscar atualizações no GitHub) |
+| `GM_download` | Salvar o vídeo, a miniatura ou as fotos no seu computador |
+| `GM_setValue` / `GM_getValue` | Lembrar localmente o toggle de miniatura, a posição do ícone e o idioma escolhido |
+| `GM_registerMenuCommand` | Adicionar as opções de idioma e "resetar posição do ícone" ao menu do Tampermonkey |
 
 ## 🔄 Atualizações Automáticas
 
-A versão Client verifica automaticamente novas versões no GitHub, baixa atualizações, armazena localmente e mantém o downloader atualizado.
+A versão Client verifica automaticamente novas versões no GitHub, baixa, armazena localmente e executa a mais recente, com um aviso rápido na tela quando uma atualização é aplicada.
 
 ## 🔒 Privacidade
 
-O Tik Downloader não coleta, armazena ou compartilha informações pessoais.
+O Tik Downloader não coleta, armazena ou compartilha informações pessoais. Tudo roda localmente no seu navegador.
+
+## ⚠️ Limitações
+
+Feito para navegadores de computador (Chrome, Edge, Firefox, Safari com um gerenciador de extensões). Não funciona dentro do aplicativo oficial do TikTok para celular.
 
 ---
 
