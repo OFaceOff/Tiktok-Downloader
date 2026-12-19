@@ -1,18 +1,22 @@
 // ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.0.0
+// @version      1.1.0
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off
+// @license      MIT
 // @match        https://*.tiktok.com/*
 // @match        https://ofaceoff.github.io/Tiktok-Downloader/*
 // @icon         https://www.tiktok.com/favicon.ico
+// @updateURL    https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js
+// @downloadURL  https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js
 // @grant        GM_xmlhttpRequest
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_download
 // @connect      raw.githubusercontent.com
 // @connect      www.tikwm.com
+// @noframes
 // ==/UserScript==
 
 (function () {
@@ -28,8 +32,8 @@
 
     const i18n = {
         updated: (ver) => isPt
-            ? `Você acabou de baixar a última versão do TikDownloader - v${ver}`
-            : `You just downloaded the latest version of TikDownloader - v${ver}`
+            ? `Tik Downloader atualizado para a v${ver}`
+            : `Tik Downloader updated to v${ver}`
     };
 
     const showToast = (version) => {
@@ -45,7 +49,7 @@
             border-left: 4px solid #00c851;
             padding: 12px 16px 12px 20px;
             border-radius: 8px;
-            font: 600 14px system-ui, -apple-system, sans-serif; 
+            font: 600 14px system-ui, -apple-system, sans-serif;
             box-shadow: 0 8px 24px rgba(0,0,0,0.5);
             z-index: 9999999;
             opacity: 0;
@@ -56,11 +60,9 @@
             gap: 16px;
         `;
 
-        // Elemento do texto
         const msg = document.createElement('span');
         msg.textContent = i18n.updated(version);
 
-        // Elemento do botão de fechar (SVG minimalista)
         const closeBtn = document.createElement('div');
         closeBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
         closeBtn.style.cssText = `
@@ -79,28 +81,26 @@
         toast.appendChild(closeBtn);
         document.body.appendChild(toast);
 
-        // Animação de entrada
         requestAnimationFrame(() => {
             toast.style.opacity = '1';
             toast.style.transform = 'translateY(0)';
         });
 
-        // Função de remoção suave
         const removeToast = () => {
             toast.style.opacity = '0';
             toast.style.transform = 'translateY(-20px)';
             setTimeout(() => toast.remove(), 400);
         };
 
-        // Autodestruição após 30 segundos
         const timer = setTimeout(removeToast, 30000);
 
-        // Ação de fechar manual (cancela o timer)
         closeBtn.onclick = () => {
             clearTimeout(timer);
             removeToast();
         };
     };
+
+    const isValidCore = (code) => typeof code === 'string' && code.includes('==UserScript==') && /@version\s+[0-9.]+/.test(code);
 
     const executeScript = (code) => {
         try {
@@ -119,26 +119,25 @@
         GM_xmlhttpRequest({
             method: 'GET',
             url: `${CONFIG.REPO_URL}?t=${Date.now()}`,
+            timeout: 15000,
             onload: (res) => {
                 if (res.status !== 200) return;
 
                 const code = res.responseText;
+                if (!isValidCore(code)) return;
+
                 const versionMatch = code.match(/@version\s+([0-9.]+)/);
-
-                if (!versionMatch) return;
-
                 const remoteVer = versionMatch[1];
 
                 if (remoteVer !== localVer) {
                     GM_setValue(CONFIG.CACHE_VER_KEY, remoteVer);
                     GM_setValue(CONFIG.CACHE_CODE_KEY, code);
-
-                    if (!localCode) executeScript(code);
-
+                    executeScript(code);
                     showToast(remoteVer);
                 }
             },
-            onerror: (err) => console.error('[TikDownloader] Update check failed:', err)
+            onerror: (err) => console.error('[TikDownloader] Update check failed:', err),
+            ontimeout: () => console.error('[TikDownloader] Update check timed out.')
         });
     };
 

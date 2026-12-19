@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      3.0.1
-// @description  Download TikTok videos without watermark. Features real-time progress bar, dynamic naming, and seamless UI integration.
+// @version      3.1.0
+// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, and seamless UI integration.
 // @author       Face Off
 // @license      MIT
 // @match        https://*.tiktok.com/*
@@ -10,50 +10,96 @@
 // @icon         https://www.tiktok.com/favicon.ico
 // @grant        GM_xmlhttpRequest
 // @grant        GM_download
+// @grant        GM_setValue
+// @grant        GM_getValue
 // @connect      www.tikwm.com
+// @noframes
 // ==/UserScript==
 
 (function () {
     'use strict';
 
-    // --- Configuration & i18n ---
+    ['tikdl-dock', 'tikdl-progress', 'tikdl-modal-overlay'].forEach((id) => {
+        const old = document.getElementById(id);
+        if (old) old.remove();
+    });
+
     const isPt = (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
+    const gmGet = typeof GM_getValue === 'function' ? GM_getValue : () => undefined;
+    const gmSet = typeof GM_setValue === 'function' ? GM_setValue : () => {};
 
     const i18n = {
-        tooltip: isPt ? "Baixar Vídeo Sem Marca d'Água" : "Download Video Without Watermark",
+        tooltip: isPt ? "Baixar Sem Marca D'água" : "Download Without Watermark",
+        thumbToggleOn: isPt ? "Também baixar a miniatura do vídeo (ativado)" : "Also download video thumbnail (on)",
+        thumbToggleOff: isPt ? "Também baixar a miniatura do vídeo" : "Also download video thumbnail",
         processing: isPt ? "Processando..." : "Processing...",
         extracting: isPt ? "Extraindo link..." : "Extracting link...",
         starting: isPt ? "Iniciando download..." : "Starting download...",
         downloading: isPt ? "Baixando..." : "Downloading...",
+        downloadingThumb: isPt ? "Baixando miniatura..." : "Downloading thumbnail...",
         success: isPt ? "Concluído!" : "Success!",
-        errVideo: isPt ? "Abra um vídeo específico!" : "Open a specific video!",
+        errVideo: isPt ? "Abra um vídeo ou foto específico!" : "Open a specific video or photo post!",
         errBlocked: isPt ? "Download bloqueado!" : "Download blocked!",
         errNotFound: isPt ? "Link não encontrado." : "Link not found.",
         errRead: isPt ? "Erro de leitura." : "API read error.",
         errOffline: isPt ? "Servidor offline." : "Server offline.",
+        errTimeout: isPt ? "Tempo esgotado." : "Request timed out.",
         errPrefix: isPt ? "Erro: " : "Error: ",
-        errFail: isPt ? "Falha ao processar" : "Processing failed"
+        errFail: isPt ? "Falha ao processar" : "Processing failed",
+        modalTitle: isPt ? "Selecionar fotos" : "Select photos",
+        modalSelectAll: isPt ? "Selecionar todas" : "Select all",
+        modalDeselectAll: isPt ? "Desmarcar todas" : "Deselect all",
+        modalDownloadBtn: (n) => isPt ? `Baixar (${n})` : `Download (${n})`,
+        modalProgress: (i, total) => isPt ? `Baixando ${i} de ${total}...` : `Downloading ${i} of ${total}...`,
+        modalDonePartial: (ok, total) => isPt ? `${ok} de ${total} fotos salvas.` : `${ok} of ${total} photos saved.`,
+        modalDoneAll: isPt ? "Fotos salvas!" : "Photos saved!",
+        modalClose: isPt ? "Fechar" : "Close"
     };
 
-    // --- SVG Assets ---
     const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
     const icons = {
         tiktok: `<svg ${svgConfig} viewBox="0 0 448 512"><path d="M448 209.91a210.06 210.06 0 0 1-122.77-39.25V349.38A162.55 162.55 0 1 1 185 188.31V278.2a74.62 74.62 0 1 0 52.23 71.18V0l88 0a121.18 121.18 0 0 0 1.86 22.17h0A122.18 122.18 0 0 0 381 102.39a121.43 121.43 0 0 0 67 20.14Z"/></svg>`,
         loading: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></path></svg>`,
         success: `<svg ${svgConfig} viewBox="0 0 448 512"><path d="M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z"/></svg>`,
-        error: `<svg ${svgConfig} viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24V264c0 13.3-10.7 24-24 24s-24-10.7-24-24V152c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z"/></svg>`
+        error: `<svg ${svgConfig} viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24V264c0 13.3-10.7 24-24 24s-24-10.7-24-24V152c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z"/></svg>`,
+        image: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.35-4.35a2 2 0 0 0-2.83 0L5 19"/></svg>`,
+        close: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+        checkSmall: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        imagePlaceholder: `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#1e2230;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4b5566" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.35-4.35a2 2 0 0 0-2.83 0L5 19"/></svg></div>`
     };
 
-    // --- UI Components ---
+    let downloadThumbToo = !!gmGet('tikDownloader_downloadThumb', false);
 
-    // Main Download Button
+    const dock = document.createElement('div');
+    dock.id = 'tikdl-dock';
+    dock.style.cssText = `position:fixed;bottom:20px;left:52.5px;z-index:999999;display:flex;align-items:center;gap:10px;`;
+
+    const thumbToggle = document.createElement('button');
+    thumbToggle.innerHTML = icons.image;
+    thumbToggle.title = downloadThumbToo ? i18n.thumbToggleOn : i18n.thumbToggleOff;
+    thumbToggle.style.cssText = `
+        width: 40px;
+        height: 40px;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        opacity: 0;
+        transform: scale(0.6);
+        pointer-events: none;
+        transition: opacity 0.25s ease, transform 0.25s ease, background-color 0.2s ease;
+        background-color: ${downloadThumbToo ? '#fe2c55' : 'rgba(255,255,255,0.1)'};
+        border: 1px solid rgba(255,255,255,0.15);
+    `;
+
     const btn = document.createElement('button');
     btn.innerHTML = icons.tiktok;
     btn.title = i18n.tooltip;
     btn.style.cssText = `
-        position: fixed;
-        bottom: 20px;
-        left: 102.5px;
+        position: relative;
         z-index: 999999;
         width: 55px;
         height: 55px;
@@ -68,14 +114,52 @@
         justify-content: center;
     `;
 
-    // Button Interaction Effects
+    const thumbDot = document.createElement('div');
+    thumbDot.style.cssText = `
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #00c851;
+        border: 2px solid #090b14;
+        display: ${downloadThumbToo ? 'block' : 'none'};
+    `;
+    btn.appendChild(thumbDot);
+
     btn.onmouseover = () => { if (!btn.disabled) { btn.style.backgroundColor = '#e0274c'; btn.style.transform = 'scale(1.05)'; } };
     btn.onmouseout = () => { if (!btn.disabled) { btn.style.backgroundColor = '#fe2c55'; btn.style.transform = 'scale(1)'; } };
     btn.onmousedown = () => { if (!btn.disabled) btn.style.transform = 'scale(0.95)'; };
     btn.onmouseup = () => { if (!btn.disabled) btn.style.transform = 'scale(1.05)'; };
 
-    // Progress Panel
+    let dockHideTimer = null;
+    const revealToggle = () => {
+        clearTimeout(dockHideTimer);
+        thumbToggle.style.opacity = '1';
+        thumbToggle.style.transform = 'scale(1)';
+        thumbToggle.style.pointerEvents = 'auto';
+    };
+    const hideToggle = () => {
+        dockHideTimer = setTimeout(() => {
+            thumbToggle.style.opacity = '0';
+            thumbToggle.style.transform = 'scale(0.6)';
+            thumbToggle.style.pointerEvents = 'none';
+        }, 250);
+    };
+    dock.addEventListener('mouseenter', revealToggle);
+    dock.addEventListener('mouseleave', hideToggle);
+
+    thumbToggle.addEventListener('click', () => {
+        downloadThumbToo = !downloadThumbToo;
+        gmSet('tikDownloader_downloadThumb', downloadThumbToo);
+        thumbToggle.title = downloadThumbToo ? i18n.thumbToggleOn : i18n.thumbToggleOff;
+        thumbToggle.style.backgroundColor = downloadThumbToo ? '#fe2c55' : 'rgba(255,255,255,0.1)';
+        thumbDot.style.display = downloadThumbToo ? 'block' : 'none';
+    });
+
     const progressPanel = document.createElement('div');
+    progressPanel.id = 'tikdl-progress';
     progressPanel.style.cssText = `
         position: fixed;
         bottom: 85px;
@@ -122,14 +206,13 @@
         transition: width 0.2s ease, background-color 0.3s ease;
     `;
 
-    // DOM Injection
     trackBar.appendChild(fillBar);
     progressPanel.appendChild(progressText);
     progressPanel.appendChild(trackBar);
-    document.body.appendChild(btn);
+    dock.appendChild(thumbToggle);
+    dock.appendChild(btn);
+    document.body.appendChild(dock);
     document.body.appendChild(progressPanel);
-
-    // --- Helper Functions ---
 
     const updateUI = (text, percent, color = '#fe2c55') => {
         progressPanel.style.opacity = '1';
@@ -139,13 +222,22 @@
         fillBar.style.backgroundColor = color;
     };
 
-    const resetButton = () => {
-        btn.innerHTML = icons.tiktok;
-        btn.disabled = false;
-        btn.style.backgroundColor = '#fe2c55';
-        btn.style.opacity = '1';
-        btn.style.transform = 'scale(1)';
+    const setLoading = (loading) => {
+        btn.disabled = loading;
+        if (loading) {
+            btn.innerHTML = icons.loading;
+            btn.style.backgroundColor = '#333';
+        } else {
+            btn.innerHTML = icons.tiktok;
+            btn.appendChild(thumbDot);
+            btn.style.backgroundColor = '#fe2c55';
+            btn.style.opacity = '1';
+            btn.style.transform = 'scale(1)';
+        }
+    };
 
+    const resetButton = () => {
+        setLoading(false);
         progressPanel.style.opacity = '0';
         setTimeout(() => {
             progressPanel.style.visibility = 'hidden';
@@ -157,33 +249,19 @@
         btn.innerHTML = icons.error;
         btn.style.backgroundColor = '#ff4444';
         btn.style.opacity = '1';
+        btn.disabled = false;
         updateUI(errorMessage, 100, '#ff4444');
         setTimeout(resetButton, 4000);
     };
 
-    // --- Core Logic ---
+    const showSuccess = () => {
+        btn.innerHTML = icons.success;
+        btn.style.backgroundColor = '#00c851';
+        updateUI(i18n.success, 100, '#00c851');
+        setTimeout(resetButton, 3500);
+    };
 
-    btn.addEventListener('click', () => {
-        const videoUrl = window.location.href;
-
-        if (!videoUrl.includes('/video/')) {
-            showError(i18n.errVideo);
-            return;
-        }
-
-        let fileName = 'tiktok_video.mp4';
-        const regex = /@([^/]+)\/video\/(\d+)/;
-        const match = videoUrl.match(regex);
-
-        if (match && match.length === 3) {
-            fileName = `tiktok_${match[1]}_${match[2]}.mp4`;
-        }
-
-        btn.innerHTML = icons.loading;
-        btn.disabled = true;
-        btn.style.backgroundColor = '#333';
-        updateUI(i18n.extracting, 10);
-
+    const tikwmFetch = (targetUrl) => new Promise((resolve, reject) => {
         GM_xmlhttpRequest({
             method: 'POST',
             url: 'https://www.tikwm.com/api/',
@@ -191,55 +269,267 @@
                 'Accept': 'application/json',
                 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
             },
-            data: 'url=' + encodeURIComponent(videoUrl) + '&hd=1',
-            onload: function (response) {
-                try {
-                    const res = JSON.parse(response.responseText);
-
-                    if (res.code !== 0) {
-                        const msg = res.msg ? res.msg.substring(0, 25) : i18n.errFail;
-                        showError(i18n.errPrefix + msg);
-                        return;
-                    }
-
-                    const downloadUrl = res.data.hdplay || res.data.play;
-
-                    if (downloadUrl) {
-                        updateUI(i18n.starting, 20);
-
-                        GM_download({
-                            url: downloadUrl,
-                            name: fileName,
-                            onprogress: function (e) {
-                                if (e.total > 0) {
-                                    const percent = 20 + Math.floor((e.loaded / e.total) * 79);
-                                    updateUI(`${i18n.downloading} ${Math.floor((e.loaded / e.total) * 100)}%`, percent);
-                                } else {
-                                    const mbLoaded = (e.loaded / (1024 * 1024)).toFixed(1);
-                                    updateUI(`${i18n.downloading} ${mbLoaded}MB`, 50);
-                                }
-                            },
-                            onload: () => {
-                                btn.innerHTML = icons.success;
-                                btn.style.backgroundColor = '#00c851';
-                                updateUI(i18n.success, 100, '#00c851');
-                                setTimeout(resetButton, 3500);
-                            },
-                            onerror: (err) => {
-                                console.error(err);
-                                showError(i18n.errBlocked);
-                            }
-                        });
-                    } else {
-                        showError(i18n.errNotFound);
-                    }
-                } catch (e) {
-                    showError(i18n.errRead);
-                }
+            data: 'url=' + encodeURIComponent(targetUrl) + '&hd=1',
+            timeout: 15000,
+            onload: (response) => {
+                try { resolve(JSON.parse(response.responseText)); }
+                catch (e) { reject({ kind: 'parse' }); }
             },
-            onerror: function () {
-                showError(i18n.errOffline);
-            }
+            onerror: () => reject({ kind: 'network' }),
+            ontimeout: () => reject({ kind: 'timeout' })
         });
+    });
+
+    const gmDownloadAsync = (url, name, onprogress) => new Promise((resolve, reject) => {
+        let settled = false;
+        const guard = setTimeout(() => {
+            if (!settled) { settled = true; reject({ kind: 'timeout' }); }
+        }, 45000);
+        GM_download({
+            url,
+            name,
+            onprogress: (e) => { if (onprogress) onprogress(e); },
+            onload: () => { if (!settled) { settled = true; clearTimeout(guard); resolve(); } },
+            onerror: (err) => { if (!settled) { settled = true; clearTimeout(guard); reject(err); } }
+        });
+    });
+
+    const normalizeImages = (rawImages) => rawImages.map((item) => {
+        if (typeof item === 'string') return { url: item, preview: item };
+        const url = item && (item.url || item.src || item.origin || (item.url_list && item.url_list[0]) || (item.urls && item.urls[0]));
+        return { url, preview: url };
+    }).filter((item) => !!item.url);
+
+    const closeModal = () => {
+        const overlay = document.getElementById('tikdl-modal-overlay');
+        if (overlay) overlay.remove();
+        document.removeEventListener('keydown', onModalKeydown);
+    };
+
+    function onModalKeydown(e) {
+        if (e.key === 'Escape') closeModal();
+    }
+
+    const openPhotoModal = (images, baseName) => {
+        closeModal();
+
+        const selected = new Set(images.map((_, i) => i));
+        const cellRefs = [];
+
+        const overlay = document.createElement('div');
+        overlay.id = 'tikdl-modal-overlay';
+        overlay.style.cssText = `position:fixed;inset:0;background:rgba(9,11,20,0.85);backdrop-filter:blur(6px);z-index:9999998;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;`;
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+        document.addEventListener('keydown', onModalKeydown);
+
+        const card = document.createElement('div');
+        card.style.cssText = `background:#12141d;border:1px solid rgba(255,255,255,0.08);border-radius:20px;width:100%;max-width:420px;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.6);overflow:hidden;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;`;
+
+        const header = document.createElement('div');
+        header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid rgba(255,255,255,0.06);`;
+
+        const title = document.createElement('div');
+        title.textContent = i18n.modalTitle;
+        title.style.cssText = `color:white;font-weight:700;font-size:15px;`;
+
+        const closeBtn = document.createElement('button');
+        closeBtn.innerHTML = icons.close;
+        closeBtn.title = i18n.modalClose;
+        closeBtn.style.cssText = `background:rgba(255,255,255,0.08);border:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;`;
+        closeBtn.addEventListener('click', closeModal);
+
+        header.appendChild(title);
+        header.appendChild(closeBtn);
+
+        const grid = document.createElement('div');
+        grid.style.cssText = `display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:16px;overflow-y:auto;flex:1;`;
+
+        images.forEach((img, idx) => {
+            const cell = document.createElement('div');
+            cell.style.cssText = `position:relative;aspect-ratio:9/16;border-radius:10px;overflow:hidden;cursor:pointer;border:2px solid #fe2c55;transition:border-color 0.15s ease;`;
+
+            const imageEl = document.createElement('img');
+            imageEl.src = img.preview;
+            imageEl.loading = 'lazy';
+            imageEl.style.cssText = `width:100%;height:100%;object-fit:cover;display:block;background:#1e2230;`;
+            imageEl.onerror = () => {
+                imageEl.remove();
+                const placeholder = document.createElement('div');
+                placeholder.innerHTML = icons.imagePlaceholder;
+                cell.insertBefore(placeholder.firstChild, cell.firstChild);
+            };
+
+            const badge = document.createElement('div');
+            badge.textContent = (idx + 1).toString();
+            badge.style.cssText = `position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,0.6);color:white;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;`;
+
+            const check = document.createElement('div');
+            check.innerHTML = icons.checkSmall;
+            check.style.cssText = `position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:#fe2c55;display:flex;align-items:center;justify-content:center;`;
+
+            cell.appendChild(imageEl);
+            cell.appendChild(badge);
+            cell.appendChild(check);
+            grid.appendChild(cell);
+            cellRefs.push({ cell, check });
+
+            cell.addEventListener('click', () => {
+                if (selected.has(idx)) {
+                    selected.delete(idx);
+                    cell.style.borderColor = 'rgba(255,255,255,0.15)';
+                    check.style.display = 'none';
+                } else {
+                    selected.add(idx);
+                    cell.style.borderColor = '#fe2c55';
+                    check.style.display = 'flex';
+                }
+                syncFooter();
+            });
+        });
+
+        const statusLine = document.createElement('div');
+        statusLine.style.cssText = `padding:0 18px;color:#9ca3af;font-size:12px;font-weight:600;min-height:16px;`;
+
+        const footer = document.createElement('div');
+        footer.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid rgba(255,255,255,0.06);`;
+
+        const selectAllBtn = document.createElement('button');
+        selectAllBtn.style.cssText = `background:transparent;border:none;color:#9ca3af;font-size:13px;font-weight:600;cursor:pointer;`;
+
+        const downloadBtn = document.createElement('button');
+        downloadBtn.style.cssText = `background:#fe2c55;border:none;color:white;font-weight:700;font-size:14px;padding:10px 20px;border-radius:999px;cursor:pointer;transition:opacity 0.2s ease;`;
+
+        function syncFooter() {
+            downloadBtn.textContent = i18n.modalDownloadBtn(selected.size);
+            downloadBtn.style.opacity = selected.size === 0 ? '0.4' : '1';
+            downloadBtn.disabled = selected.size === 0;
+            selectAllBtn.textContent = selected.size === images.length ? i18n.modalDeselectAll : i18n.modalSelectAll;
+        }
+
+        selectAllBtn.addEventListener('click', () => {
+            const allSelected = selected.size === images.length;
+            cellRefs.forEach(({ cell, check }, idx) => {
+                if (allSelected) {
+                    selected.delete(idx);
+                    cell.style.borderColor = 'rgba(255,255,255,0.15)';
+                    check.style.display = 'none';
+                } else {
+                    selected.add(idx);
+                    cell.style.borderColor = '#fe2c55';
+                    check.style.display = 'flex';
+                }
+            });
+            syncFooter();
+        });
+
+        downloadBtn.addEventListener('click', async () => {
+            if (selected.size === 0) return;
+            selectAllBtn.disabled = true;
+            downloadBtn.disabled = true;
+            closeBtn.style.visibility = 'hidden';
+            const order = Array.from(selected).sort((a, b) => a - b);
+            let ok = 0;
+            let count = 0;
+            for (const idx of order) {
+                count++;
+                statusLine.textContent = i18n.modalProgress(count, order.length);
+                try {
+                    await gmDownloadAsync(images[idx].url, `${baseName}_photo${idx + 1}.jpg`);
+                    ok++;
+                } catch (e) {}
+            }
+            statusLine.textContent = ok === order.length ? i18n.modalDoneAll : i18n.modalDonePartial(ok, order.length);
+            setTimeout(closeModal, 1400);
+        });
+
+        footer.appendChild(selectAllBtn);
+        footer.appendChild(downloadBtn);
+        syncFooter();
+
+        card.appendChild(header);
+        card.appendChild(grid);
+        card.appendChild(statusLine);
+        card.appendChild(footer);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+    };
+
+    btn.addEventListener('click', async () => {
+        if (btn.disabled) return;
+
+        const pageUrl = window.location.href;
+        if (!/\/(video|photo)\//.test(pageUrl)) {
+            showError(i18n.errVideo);
+            return;
+        }
+
+        let baseName = 'tiktok_video';
+        const match = pageUrl.match(/@([^/?]+)\/(?:video|photo)\/(\d+)/);
+        if (match) baseName = `tiktok_${match[1]}_${match[2]}`;
+
+        setLoading(true);
+        updateUI(i18n.extracting, 10);
+
+        let res;
+        try {
+            res = await tikwmFetch(pageUrl);
+        } catch (err) {
+            if (err && err.kind === 'timeout') showError(i18n.errTimeout);
+            else showError(i18n.errOffline);
+            return;
+        }
+
+        if (!res || res.code !== 0 || !res.data) {
+            const msg = (res && res.msg) ? res.msg.substring(0, 25) : i18n.errFail;
+            showError(i18n.errPrefix + msg);
+            return;
+        }
+
+        const data = res.data;
+
+        if (Array.isArray(data.images) && data.images.length > 0) {
+            resetButton();
+            const images = normalizeImages(data.images);
+            if (images.length === 0) {
+                showError(i18n.errNotFound);
+                return;
+            }
+            openPhotoModal(images, baseName);
+            return;
+        }
+
+        const downloadUrl = data.hdplay || data.play;
+        if (!downloadUrl) {
+            showError(i18n.errNotFound);
+            return;
+        }
+
+        updateUI(i18n.starting, 20);
+        const coverUrl = data.origin_cover || data.cover;
+        const willDownloadThumb = downloadThumbToo && !!coverUrl;
+        const videoShare = willDownloadThumb ? 70 : 79;
+
+        try {
+            await gmDownloadAsync(downloadUrl, `${baseName}.mp4`, (e) => {
+                if (e.total > 0) {
+                    const ratio = e.loaded / e.total;
+                    updateUI(`${i18n.downloading} ${Math.floor(ratio * 100)}%`, 20 + Math.floor(ratio * videoShare));
+                } else {
+                    const mbLoaded = (e.loaded / (1024 * 1024)).toFixed(1);
+                    updateUI(`${i18n.downloading} ${mbLoaded}MB`, 20 + Math.floor(videoShare / 2));
+                }
+            });
+        } catch (err) {
+            showError(i18n.errBlocked);
+            return;
+        }
+
+        if (willDownloadThumb) {
+            updateUI(i18n.downloadingThumb, 90);
+            try { await gmDownloadAsync(coverUrl, `${baseName}_thumb.jpg`); }
+            catch (e) {}
+        }
+
+        showSuccess();
     });
 })();
