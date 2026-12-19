@@ -24,6 +24,8 @@ Tik Downloader is a modern UserScript that integrates directly into TikTok's int
 
 - Download TikTok videos without watermark
 - HD video support
+- Download TikTok photo posts (slideshows), with a picker to choose individual photos or download them all
+- Optional one-click download of the video thumbnail alongside the video
 - One-click download directly from TikTok
 - Real-time progress bar
 - Smart file naming
@@ -80,6 +82,8 @@ Tik Downloader does not collect, store, or share personal information.
 
 - Download de vídeos sem marca d'água
 - Suporte a vídeos em HD
+- Download de posts de foto (slideshow) do TikTok, com seletor para escolher fotos individuais ou baixar todas de uma vez
+- Opção de baixar também a miniatura (thumbnail) do vídeo com um clique
 - Download com apenas um clique
 - Barra de progresso em tempo real
 - Nomeação inteligente dos arquivos
