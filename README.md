@@ -35,6 +35,7 @@
 - Movable icon: hold and drag the main button to any corner of the screen if it is covering something, with a one-click reset from the Tampermonkey menu
 - Automatic language detection (Portuguese/English), with a manual override in the Tampermonkey menu for browsers set to a different language than the one you actually speak
 - Real-time progress bar and clear, readable error messages
+- A quick success flash followed by a muted icon color with a small checkmark badge, hinting that the post you're looking at was already downloaded
 - Smart file naming based on the creator's handle and post id
 - Automatic updates through the Client version
 
@@ -91,6 +92,14 @@ Tik Downloader does not collect, store, or share personal information. Everythin
 
 Built for desktop browsers only (Chrome, Edge, Firefox, Safari with an extension manager). It does not work inside the official TikTok mobile app.
 
+## 📄 License
+
+MIT licensed and free to use, fork and modify, personal or commercial projects included. The only thing we ask is that you keep the credit to the original authors. See [LICENSE](LICENSE) for the full text.
+
+## 💬 Feedback & Issues
+
+Questions, bug reports, suggestions or even complaints are all welcome. Feel free to [open an issue](https://github.com/OFaceOff/Tiktok-Downloader/issues) on GitHub.
+
 ---
 
 # 🇧🇷 Português
@@ -103,6 +112,7 @@ Built for desktop browsers only (Chrome, Edge, Firefox, Safari with an extension
 - Ícone móvel: segure e arraste o botão principal para qualquer canto da tela caso ele esteja tampando algo, com reset em um clique pelo menu do Tampermonkey
 - Detecção automática de idioma (Português/Inglês), com opção manual no menu do Tampermonkey para quem usa o navegador em outro idioma mas fala português
 - Barra de progresso em tempo real e mensagens de erro claras
+- Um flash rápido de sucesso seguido de uma cor mais apagada no ícone com uma bolinha de check, indicando que aquele post já foi baixado
 - Nomeação inteligente dos arquivos com base no usuário e no id do post
 - Atualizações automáticas através da versão Client
 
@@ -158,6 +168,14 @@ O Tik Downloader não coleta, armazena ou compartilha informações pessoais. Tu
 ## ⚠️ Limitações
 
 Feito para navegadores de computador (Chrome, Edge, Firefox, Safari com um gerenciador de extensões). Não funciona dentro do aplicativo oficial do TikTok para celular.
+
+## 📄 Licença
+
+Licenciado sob MIT e livre para usar, forkar e modificar, inclusive em projetos comerciais. A única coisa que pedimos é que mantenha os créditos aos autores originais. Veja o [LICENSE](LICENSE) completo.
+
+## 💬 Dúvidas e Problemas
+
+Dúvidas, reports de erro, sugestões ou até reclamações são bem-vindos. Fique à vontade para [abrir uma issue](https://github.com/OFaceOff/Tiktok-Downloader/issues) no GitHub.
 
 ---
 
