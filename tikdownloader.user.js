@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      3.2.0
-// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon and manual language override.
+// @version      3.3.0
+// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator.
 // @author       Face Off and FStudio
 // @license      MIT
 // @match        https://*.tiktok.com/*
@@ -44,6 +44,7 @@
 
     const i18n = {
         tooltip: isPt ? "Baixar sem marca d'água. Segure e arraste para mover o ícone." : "Download without watermark. Hold and drag to move the icon.",
+        tooltipDone: isPt ? "Já baixado. Clique para baixar de novo. Segure e arraste para mover o ícone." : "Already downloaded. Click to download again. Hold and drag to move the icon.",
         thumbToggleOn: isPt ? "Também baixar a miniatura do vídeo (ativado)" : "Also download video thumbnail (on)",
         thumbToggleOff: isPt ? "Também baixar a miniatura do vídeo" : "Also download video thumbnail",
         processing: isPt ? "Processando..." : "Processing...",
@@ -169,8 +170,30 @@
     `;
     btn.appendChild(thumbDot);
 
-    btn.onmouseover = () => { if (!btn.disabled) { btn.style.backgroundColor = '#e0274c'; btn.style.transform = 'scale(1.05)'; } };
-    btn.onmouseout = () => { if (!btn.disabled) { btn.style.backgroundColor = '#fe2c55'; btn.style.transform = 'scale(1)'; } };
+    const doneBadge = document.createElement('div');
+    doneBadge.innerHTML = icons.checkSmall;
+    doneBadge.style.cssText = `
+        position: absolute;
+        bottom: -2px;
+        left: -2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #00c851;
+        border: 2px solid #090b14;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    `;
+
+    const COLOR_IDLE = '#fe2c55';
+    const COLOR_IDLE_HOVER = '#e0274c';
+    const COLOR_DONE = '#4a4e57';
+    const COLOR_DONE_HOVER = '#5a5f66';
+    let btnState = 'idle';
+
+    btn.onmouseover = () => { if (!btn.disabled) { btn.style.backgroundColor = btnState === 'done' ? COLOR_DONE_HOVER : COLOR_IDLE_HOVER; btn.style.transform = 'scale(1.05)'; } };
+    btn.onmouseout = () => { if (!btn.disabled) { btn.style.backgroundColor = btnState === 'done' ? COLOR_DONE : COLOR_IDLE; btn.style.transform = 'scale(1)'; } };
     btn.onmousedown = () => { if (!btn.disabled) btn.style.transform = 'scale(0.95)'; };
     btn.onmouseup = () => { if (!btn.disabled) btn.style.transform = 'scale(1.05)'; };
 
@@ -361,11 +384,38 @@
         } else {
             btn.innerHTML = icons.tiktok;
             btn.appendChild(thumbDot);
-            btn.style.backgroundColor = '#fe2c55';
+            if (btnState === 'done') btn.appendChild(doneBadge);
+            btn.style.backgroundColor = btnState === 'done' ? COLOR_DONE : COLOR_IDLE;
+            btn.title = btnState === 'done' ? i18n.tooltipDone : i18n.tooltip;
             btn.style.opacity = '1';
             btn.style.transform = 'scale(1)';
         }
     };
+
+    let doneUrl = null;
+    const markDone = (url) => {
+        doneUrl = url;
+        btnState = 'done';
+        if (!btn.disabled) {
+            btn.style.backgroundColor = COLOR_DONE;
+            btn.title = i18n.tooltipDone;
+            if (!doneBadge.parentElement) btn.appendChild(doneBadge);
+        }
+    };
+    const clearDone = () => {
+        doneUrl = null;
+        btnState = 'idle';
+        if (doneBadge.parentElement) doneBadge.remove();
+        if (!btn.disabled) {
+            btn.style.backgroundColor = COLOR_IDLE;
+            btn.title = i18n.tooltip;
+        }
+    };
+
+    const doneWatcher = setInterval(() => {
+        if (doneUrl && window.location.href !== doneUrl && !btn.disabled) clearDone();
+    }, 1000);
+    window.__tikDownloaderCleanup.push(() => clearInterval(doneWatcher));
 
     const resetButton = () => {
         setLoading(false);
@@ -388,6 +438,7 @@
     const isUserCancelled = (err) => !!err && (err.error === 'USER_CANCELLED' || err.reason === 'USER_CANCELLED');
 
     const showError = (errorMessage) => {
+        clearDone();
         btn.innerHTML = icons.error;
         btn.style.backgroundColor = '#ff4444';
         btn.style.opacity = '1';
@@ -400,7 +451,7 @@
         btn.innerHTML = icons.success;
         btn.style.backgroundColor = '#00c851';
         updateUI(i18n.success, 100, '#00c851');
-        scheduleReset(3500);
+        scheduleReset(1300);
     };
 
     const tikwmFetch = (targetUrl) => new Promise((resolve, reject) => {
@@ -452,7 +503,7 @@
         if (e.key === 'Escape') closeModal();
     }
 
-    const openPhotoModal = (images, baseName) => {
+    const openPhotoModal = (images, baseName, pageUrl) => {
         closeModal();
 
         const selected = new Set(images.map((_, i) => i));
@@ -582,6 +633,7 @@
                 } catch (e) {}
             }
             statusLine.textContent = ok === order.length ? i18n.modalDoneAll : i18n.modalDonePartial(ok, order.length);
+            if (ok > 0) markDone(pageUrl);
             setTimeout(closeModal, 1400);
         });
 
@@ -639,7 +691,7 @@
                 showError(i18n.errNotFound);
                 return;
             }
-            openPhotoModal(images, baseName);
+            openPhotoModal(images, baseName, pageUrl);
             return;
         }
 
@@ -676,6 +728,7 @@
             catch (e) {}
         }
 
+        markDone(pageUrl);
         showSuccess();
     });
 })();
