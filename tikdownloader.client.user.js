@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.1.1
+// @version      1.1.2
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -14,6 +14,8 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_download
+// @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @connect      raw.githubusercontent.com
 // @connect      www.tikwm.com
 // @noframes
@@ -121,7 +123,10 @@
             url: `${CONFIG.REPO_URL}?t=${Date.now()}`,
             timeout: 15000,
             onload: (res) => {
-                if (res.status !== 200) return;
+                if (res.status !== 200) {
+                    console.warn('[TikDownloader] Unexpected status checking for updates:', res.status);
+                    return;
+                }
 
                 const code = res.responseText;
                 if (!isValidCore(code)) return;

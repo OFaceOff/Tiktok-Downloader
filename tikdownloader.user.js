@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      3.1.1
-// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, and seamless UI integration.
+// @version      3.2.0
+// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon and manual language override.
 // @author       Face Off and FStudio
 // @license      MIT
 // @match        https://*.tiktok.com/*
@@ -12,6 +12,8 @@
 // @grant        GM_download
 // @grant        GM_setValue
 // @grant        GM_getValue
+// @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @connect      www.tikwm.com
 // @noframes
 // ==/UserScript==
@@ -23,13 +25,25 @@
         const old = document.getElementById(id);
         if (old) old.remove();
     });
+    if (Array.isArray(window.__tikDownloaderCleanup)) {
+        window.__tikDownloaderCleanup.forEach((fn) => { try { fn(); } catch (e) {} });
+    }
+    window.__tikDownloaderCleanup = [];
 
-    const isPt = (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
     const gmGet = typeof GM_getValue === 'function' ? GM_getValue : () => undefined;
     const gmSet = typeof GM_setValue === 'function' ? GM_setValue : () => {};
 
+    const LANG_KEY = 'tikDownloader_lang';
+    const DOCK_POS_KEY = 'tikDownloader_dockPos';
+    const langPref = gmGet(LANG_KEY, 'auto');
+    const isPt = langPref === 'pt'
+        ? true
+        : langPref === 'en'
+            ? false
+            : (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
+
     const i18n = {
-        tooltip: isPt ? "Baixar Sem Marca D'água" : "Download Without Watermark",
+        tooltip: isPt ? "Baixar sem marca d'água. Segure e arraste para mover o ícone." : "Download without watermark. Hold and drag to move the icon.",
         thumbToggleOn: isPt ? "Também baixar a miniatura do vídeo (ativado)" : "Also download video thumbnail (on)",
         thumbToggleOff: isPt ? "Também baixar a miniatura do vídeo" : "Also download video thumbnail",
         processing: isPt ? "Processando..." : "Processing...",
@@ -55,6 +69,33 @@
         modalDoneAll: isPt ? "Fotos salvas!" : "Photos saved!",
         modalClose: isPt ? "Fechar" : "Close"
     };
+
+    const cycleLang = () => {
+        const next = langPref === 'auto' ? 'pt' : langPref === 'pt' ? 'en' : 'auto';
+        gmSet(LANG_KEY, next);
+        location.reload();
+    };
+
+    const resetDockPosition = () => {
+        gmSet(DOCK_POS_KEY, '');
+        location.reload();
+    };
+
+    if (typeof GM_registerMenuCommand === 'function') {
+        if (typeof GM_unregisterMenuCommand === 'function' && Array.isArray(window.__tikDownloaderMenuIds)) {
+            window.__tikDownloaderMenuIds.forEach((id) => { try { GM_unregisterMenuCommand(id); } catch (e) {} });
+        }
+        const langLabel = langPref === 'pt'
+            ? '🌐 Idioma/Language: Português'
+            : langPref === 'en'
+                ? '🌐 Idioma/Language: English'
+                : '🌐 Idioma/Language: Automático/Auto';
+        const posLabel = isPt ? '📍 Resetar posição do ícone' : '📍 Reset icon position';
+        window.__tikDownloaderMenuIds = [
+            GM_registerMenuCommand(langLabel, cycleLang),
+            GM_registerMenuCommand(posLabel, resetDockPosition)
+        ];
+    }
 
     const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
     const icons = {
@@ -214,6 +255,96 @@
     document.body.appendChild(dock);
     document.body.appendChild(progressPanel);
 
+    let customPositioned = false;
+    const clampDockPosition = (left, top) => {
+        const rect = dock.getBoundingClientRect();
+        const w = rect.width || 95;
+        const h = rect.height || 55;
+        const maxLeft = Math.max(4, window.innerWidth - w - 4);
+        const maxTop = Math.max(4, window.innerHeight - h - 4);
+        return {
+            left: Math.min(Math.max(4, left), maxLeft),
+            top: Math.min(Math.max(4, top), maxTop)
+        };
+    };
+
+    (function applySavedDockPosition() {
+        const saved = gmGet(DOCK_POS_KEY, '');
+        if (!saved) return;
+        try {
+            const pos = JSON.parse(saved);
+            if (typeof pos.left === 'number' && typeof pos.top === 'number') {
+                dock.style.left = pos.left + 'px';
+                dock.style.top = pos.top + 'px';
+                dock.style.bottom = 'auto';
+                customPositioned = true;
+            }
+        } catch (e) {}
+    })();
+
+    let dragCandidate = false;
+    let isDraggingBtn = false;
+    let suppressClick = false;
+    let pressStartX = 0, pressStartY = 0;
+    let dragOffsetX = 0, dragOffsetY = 0;
+    const DRAG_THRESHOLD = 6;
+
+    const onDragMove = (e) => {
+        if (!dragCandidate && !isDraggingBtn) return;
+        if (dragCandidate && !isDraggingBtn) {
+            const dx = e.clientX - pressStartX;
+            const dy = e.clientY - pressStartY;
+            if (Math.sqrt(dx * dx + dy * dy) <= DRAG_THRESHOLD) return;
+            isDraggingBtn = true;
+            customPositioned = true;
+            suppressClick = true;
+            btn.style.cursor = 'grabbing';
+            const rect = dock.getBoundingClientRect();
+            dragOffsetX = pressStartX - rect.left;
+            dragOffsetY = pressStartY - rect.top;
+        }
+        const pos = clampDockPosition(e.clientX - dragOffsetX, e.clientY - dragOffsetY);
+        dock.style.left = pos.left + 'px';
+        dock.style.top = pos.top + 'px';
+        dock.style.bottom = 'auto';
+    };
+
+    const onDragEnd = () => {
+        dragCandidate = false;
+        if (!isDraggingBtn) return;
+        isDraggingBtn = false;
+        btn.style.cursor = 'pointer';
+        const rect = dock.getBoundingClientRect();
+        gmSet(DOCK_POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+    };
+
+    const onWindowResize = () => {
+        if (!customPositioned) return;
+        const rect = dock.getBoundingClientRect();
+        const pos = clampDockPosition(rect.left, rect.top);
+        dock.style.left = pos.left + 'px';
+        dock.style.top = pos.top + 'px';
+        dock.style.bottom = 'auto';
+    };
+
+    btn.addEventListener('mousedown', (e) => {
+        if (btn.disabled) return;
+        dragCandidate = true;
+        suppressClick = false;
+        pressStartX = e.clientX;
+        pressStartY = e.clientY;
+    });
+
+    document.addEventListener('mousemove', onDragMove);
+    document.addEventListener('mouseup', onDragEnd);
+    window.addEventListener('resize', onWindowResize);
+
+    window.__tikDownloaderCleanup.push(() => {
+        document.removeEventListener('mousemove', onDragMove);
+        document.removeEventListener('mouseup', onDragEnd);
+        window.removeEventListener('resize', onWindowResize);
+    });
+
     const updateUI = (text, percent, color = '#fe2c55') => {
         progressPanel.style.opacity = '1';
         progressPanel.style.visibility = 'visible';
@@ -245,20 +376,31 @@
         }, 300);
     };
 
+    let resetTimer = null;
+    const clearScheduledReset = () => {
+        if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+    };
+    const scheduleReset = (delay) => {
+        clearScheduledReset();
+        resetTimer = setTimeout(() => { resetTimer = null; resetButton(); }, delay);
+    };
+
+    const isUserCancelled = (err) => !!err && (err.error === 'USER_CANCELLED' || err.reason === 'USER_CANCELLED');
+
     const showError = (errorMessage) => {
         btn.innerHTML = icons.error;
         btn.style.backgroundColor = '#ff4444';
         btn.style.opacity = '1';
         btn.disabled = false;
         updateUI(errorMessage, 100, '#ff4444');
-        setTimeout(resetButton, 4000);
+        scheduleReset(4000);
     };
 
     const showSuccess = () => {
         btn.innerHTML = icons.success;
         btn.style.backgroundColor = '#00c851';
         updateUI(i18n.success, 100, '#00c851');
-        setTimeout(resetButton, 3500);
+        scheduleReset(3500);
     };
 
     const tikwmFetch = (targetUrl) => new Promise((resolve, reject) => {
@@ -321,6 +463,7 @@
         overlay.style.cssText = `position:fixed;inset:0;background:rgba(9,11,20,0.85);backdrop-filter:blur(6px);z-index:9999998;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;`;
         overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
         document.addEventListener('keydown', onModalKeydown);
+        window.__tikDownloaderCleanup.push(() => document.removeEventListener('keydown', onModalKeydown));
 
         const card = document.createElement('div');
         card.style.cssText = `background:#12141d;border:1px solid rgba(255,255,255,0.08);border-radius:20px;width:100%;max-width:420px;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.6);overflow:hidden;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;`;
@@ -455,7 +598,9 @@
     };
 
     btn.addEventListener('click', async () => {
+        if (suppressClick) { suppressClick = false; return; }
         if (btn.disabled) return;
+        clearScheduledReset();
 
         const pageUrl = window.location.href;
         if (!/\/(video|photo)\//.test(pageUrl)) {
@@ -520,7 +665,8 @@
                 }
             });
         } catch (err) {
-            showError(i18n.errBlocked);
+            if (isUserCancelled(err)) resetButton();
+            else showError(i18n.errBlocked);
             return;
         }
 
