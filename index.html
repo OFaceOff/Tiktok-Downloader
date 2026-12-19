@@ -636,10 +636,12 @@
                         <pre><code id="source-code-block">// ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.0.0
+// @version      1.1.0
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off
+// @license      MIT
 // @match        https://*.tiktok.com/*
+// @match        https://ofaceoff.github.io/Tiktok-Downloader/*
 // @icon         https://www.tiktok.com/favicon.ico
 // @updateURL    https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js
 // @downloadURL  https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js
@@ -649,9 +651,10 @@
 // @grant        GM_download
 // @connect      raw.githubusercontent.com
 // @connect      www.tikwm.com
+// @noframes
 // ==/UserScript==
 
-(function() {
+(function () {
     'use strict';
 
     const CONFIG = {
@@ -663,14 +666,14 @@
     const isPt = (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
 
     const i18n = {
-        updated: (ver) => isPt 
-            ? `Você acabou de baixar a última versão do TikDownloader - v${ver}` 
-            : `You just downloaded the latest version of TikDownloader - v${ver}`
+        updated: (ver) =&gt; isPt
+            ? `Tik Downloader atualizado para a v${ver}`
+            : `Tik Downloader updated to v${ver}`
     };
 
-    const showToast = (version) => {
+    const showToast = (version) =&gt; {
         const toast = document.createElement('div');
-        
+
         toast.style.cssText = `
             position: fixed;
             top: 20px;
@@ -694,9 +697,9 @@
 
         const msg = document.createElement('span');
         msg.textContent = i18n.updated(version);
-        
+
         const closeBtn = document.createElement('div');
-        closeBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+        closeBtn.innerHTML = `&lt;svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"&gt;&lt;line x1="18" y1="6" x2="6" y2="18"&gt;&lt;/line&gt;&lt;line x1="6" y1="6" x2="18" y2="18"&gt;&lt;/line&gt;&lt;/svg&gt;`;
         closeBtn.style.cssText = `
             cursor: pointer;
             opacity: 0.6;
@@ -705,42 +708,44 @@
             align-items: center;
             justify-content: center;
         `;
-        
-        closeBtn.onmouseover = () => closeBtn.style.opacity = '1';
-        closeBtn.onmouseout = () => closeBtn.style.opacity = '0.6';
+
+        closeBtn.onmouseover = () =&gt; closeBtn.style.opacity = '1';
+        closeBtn.onmouseout = () =&gt; closeBtn.style.opacity = '0.6';
 
         toast.appendChild(msg);
         toast.appendChild(closeBtn);
         document.body.appendChild(toast);
-        
-        requestAnimationFrame(() => {
+
+        requestAnimationFrame(() =&gt; {
             toast.style.opacity = '1';
             toast.style.transform = 'translateY(0)';
         });
 
-        const removeToast = () => {
+        const removeToast = () =&gt; {
             toast.style.opacity = '0';
             toast.style.transform = 'translateY(-20px)';
-            setTimeout(() => toast.remove(), 400);
+            setTimeout(() =&gt; toast.remove(), 400);
         };
 
         const timer = setTimeout(removeToast, 30000);
 
-        closeBtn.onclick = () => {
+        closeBtn.onclick = () =&gt; {
             clearTimeout(timer);
             removeToast();
         };
     };
 
-    const executeScript = (code) => {
+    const isValidCore = (code) =&gt; typeof code === 'string' &amp;&amp; code.includes('==UserScript==') &amp;&amp; /@version\s+[0-9.]+/.test(code);
+
+    const executeScript = (code) =&gt; {
         try {
-            eval(code); 
+            eval(code);
         } catch (err) {
             console.error('[TikDownloader] Core execution failed:', err);
         }
     };
 
-    const init = () => {
+    const init = () =&gt; {
         const localVer = GM_getValue(CONFIG.CACHE_VER_KEY, '0.0.0');
         const localCode = GM_getValue(CONFIG.CACHE_CODE_KEY, '');
 
@@ -749,26 +754,25 @@
         GM_xmlhttpRequest({
             method: 'GET',
             url: `${CONFIG.REPO_URL}?t=${Date.now()}`,
-            onload: (res) => {
+            timeout: 15000,
+            onload: (res) =&gt; {
                 if (res.status !== 200) return;
-                
+
                 const code = res.responseText;
+                if (!isValidCore(code)) return;
+
                 const versionMatch = code.match(/@version\s+([0-9.]+)/);
-                
-                if (!versionMatch) return;
-                
                 const remoteVer = versionMatch[1];
 
                 if (remoteVer !== localVer) {
                     GM_setValue(CONFIG.CACHE_VER_KEY, remoteVer);
                     GM_setValue(CONFIG.CACHE_CODE_KEY, code);
-                    
-                    if (!localCode) executeScript(code);
-                    
+                    executeScript(code);
                     showToast(remoteVer);
                 }
             },
-            onerror: (err) => console.error('[TikDownloader] Update check failed:', err)
+            onerror: (err) =&gt; console.error('[TikDownloader] Update check failed:', err),
+            ontimeout: () =&gt; console.error('[TikDownloader] Update check timed out.')
         });
     };
 
@@ -842,6 +846,7 @@
                 mobile_github: "Ver no GitHub",
                 mobile_discord: "Comunidade",
                 current_version_prefix: "Versão atual ",
+                current_version_fallback: "Última versão disponível no GitHub",
                 hero_title: "Baixe vídeos do TikTok <br/>\n<span class=\"text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400\">como um Pro.</span>",
                 hero_subtitle: "O Userscript definitivo. Injeta uma UI minimalista diretamente no site. Sem anúncios, em qualidade HD, sem marcas d'água e 100% open-source.",
                 hero_btn_install: "Instalar Agora",
@@ -912,6 +917,7 @@
                 mobile_github: "View on GitHub",
                 mobile_discord: "Community",
                 current_version_prefix: "Current version ",
+                current_version_fallback: "Latest version available on GitHub",
                 hero_title: "Download TikTok videos <br/>\n<span class=\"text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400\">like a Pro.</span>",
                 hero_subtitle: "The ultimate Userscript. Injects a minimalist UI directly into the site. No ads, HD quality, no watermarks, and 100% open-source.",
                 hero_btn_install: "Install Now",
@@ -1086,30 +1092,37 @@
             document.body.removeChild(textarea);
         }
 
+        let cachedLiveVersion = null;
+        let versionFetchStarted = false;
+
+        function renderVersionBadge() {
+            const el = document.getElementById('current-version-display');
+            if (!el) return;
+            const prefix = translations[currentLang].current_version_prefix;
+            if (cachedLiveVersion) {
+                el.innerHTML = '<span data-i18n="current_version_prefix">' + prefix + '</span>' + cachedLiveVersion;
+            } else {
+                el.innerHTML = '<span data-i18n="current_version_fallback">' + translations[currentLang].current_version_fallback + '</span>';
+            }
+        }
+
         async function fetchVersion() {
+            renderVersionBadge();
+            if (versionFetchStarted) return;
+            versionFetchStarted = true;
             try {
-                const prefix = translations[currentLang].current_version_prefix;
-                let url = 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.user.js';
-                let response = await fetch(url + '?t=' + new Date().getTime());
-
-                if (!response.ok) {
-                    url = 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/master/tikdownloader.user.js';
-                    response = await fetch(url + '?t=' + new Date().getTime());
-                }
-
+                const url = 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.user.js';
+                const response = await fetch(url + '?t=' + new Date().getTime());
                 if (response.ok) {
                     const text = await response.text();
                     const match = text.match(/@version\s+([0-9.]+)/);
                     if (match && match[1]) {
-                        document.getElementById('current-version-display').innerHTML = '<span data-i18n="current_version_prefix">' + prefix + '</span>' + match[1];
-                        return;
+                        cachedLiveVersion = match[1];
                     }
                 }
-                document.getElementById('current-version-display').innerHTML = '<span data-i18n="current_version_prefix">' + prefix + '</span>3.0.0';
             } catch (error) {
-                const prefix = translations[currentLang].current_version_prefix;
-                document.getElementById('current-version-display').innerHTML = '<span data-i18n="current_version_prefix">' + prefix + '</span>3.0.0';
             }
+            renderVersionBadge();
         }
 
         let isMockupAnimating = false;
