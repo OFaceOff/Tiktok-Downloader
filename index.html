@@ -248,7 +248,7 @@
 
                     <h1 class="animate-fade-in delay-100 text-6xl lg:text-7xl font-black text-white leading-[1.1] tracking-tight"
                         data-i18n="hero_title">
-                        Baixe vídeos do TikTok <br />
+                        Baixe vídeos e fotos do TikTok <br />
                         <span
                             class="text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400">como
                             um Pro.</span>
@@ -302,8 +302,7 @@
                                     🚀✨</div>
                             </div>
 
-                            <div id="mockup-container" class="absolute bottom-10 left-6 cursor-pointer z-20"
-                                onclick="triggerEasterEgg()">
+                            <div id="mockup-container" class="absolute bottom-10 left-6 z-20 flex items-end gap-3">
                                 <div id="mockup-progress"
                                     class="absolute bottom-16 left-0 w-52 bg-[#090b14]/95 backdrop-blur-xl rounded-xl p-3.5 border border-white/10 opacity-0 translate-y-4 transition-all duration-300 pointer-events-none shadow-2xl z-30">
                                     <div class="flex justify-between items-center mb-2.5">
@@ -318,7 +317,13 @@
                                     </div>
                                 </div>
 
-                                <div class="relative group flex items-center justify-center w-14 h-14">
+                                <div class="relative w-10 h-10 shrink-0 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-2"
+                                    title="Também baixar a miniatura do vídeo">
+                                    <i data-lucide="image" class="w-4 h-4 text-white"></i>
+                                </div>
+
+                                <div class="relative group flex items-center justify-center w-14 h-14 cursor-pointer"
+                                    onclick="triggerEasterEgg()">
                                     <div id="mockup-ping"
                                         class="absolute inset-0 bg-primary rounded-full animate-ping opacity-40"></div>
                                     <div id="mockup-btn"
@@ -403,8 +408,8 @@
                             class="bg-white/5 w-16 h-16 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-white/10 transition-colors">
                             <i data-lucide="download" class="w-8 h-8 text-emerald-400"></i></div>
                         <h3 class="text-2xl font-bold text-white mb-3" data-i18n="flow_3_title">Download Direto</h3>
-                        <p class="text-slate-400 leading-relaxed" data-i18n="flow_3_desc">O vídeo em HD é entregue
-                            diretamente no seu navegador, com barra de progresso em tempo real.</p>
+                        <p class="text-slate-400 leading-relaxed" data-i18n="flow_3_desc">O vídeo em HD ou as fotos do
+                            post são entregues diretamente no seu navegador, com barra de progresso em tempo real.</p>
                     </div>
                 </div>
             </section>
@@ -484,6 +489,29 @@
                         <p class="text-slate-400 leading-relaxed" data-i18n="tech_6_desc">Código aberto. Sem ofuscação,
                             sem rastreadores. Você pode ler o que cada linha faz no nosso repositório.</p>
                     </div>
+                    <div
+                        class="glass-card p-8 rounded-3xl hover:bg-white/[0.03] transition-all duration-300 group hover:border-white/20 hover:shadow-[0_0_30px_rgba(255,255,255,0.05)] border-t border-white/5">
+                        <div class="flex items-center gap-4 mb-4">
+                            <div
+                                class="bg-white/5 p-3 rounded-xl border border-white/5 group-hover:scale-110 transition-transform">
+                                <i data-lucide="image" class="w-6 h-6 text-rose-400"></i></div>
+                            <h3 class="text-xl font-bold text-white" data-i18n="tech_7_title">Modo Foto</h3>
+                        </div>
+                        <p class="text-slate-400 leading-relaxed" data-i18n="tech_7_desc">Detecta posts de foto
+                            (slideshow) automaticamente e abre um seletor para escolher quais fotos baixar, ou baixar
+                            todas de uma vez.</p>
+                    </div>
+                    <div
+                        class="glass-card p-8 rounded-3xl hover:bg-white/[0.03] transition-all duration-300 group hover:border-white/20 hover:shadow-[0_0_30px_rgba(255,255,255,0.05)] border-t border-white/5">
+                        <div class="flex items-center gap-4 mb-4">
+                            <div
+                                class="bg-white/5 p-3 rounded-xl border border-white/5 group-hover:scale-110 transition-transform">
+                                <i data-lucide="layers" class="w-6 h-6 text-cyan-400"></i></div>
+                            <h3 class="text-xl font-bold text-white" data-i18n="tech_8_title">Miniatura Opcional</h3>
+                        </div>
+                        <p class="text-slate-400 leading-relaxed" data-i18n="tech_8_desc">Um botão extra na barra deixa
+                            você também baixar a miniatura do vídeo junto com o arquivo principal.</p>
+                    </div>
                 </div>
             </section>
 
@@ -537,6 +565,22 @@
                             <div class="pb-6" data-i18n="faq_3_a">O código fonte muda frequentemente para acompanhar as
                                 atualizações do TikTok. O Loader faz a atualização silenciosa para você não precisar
                                 reinstalar manualmente.</div>
+                        </div>
+                    </div>
+                    <div class="glass-card rounded-2xl overflow-hidden border-t border-white/5 faq-item">
+                        <button
+                            class="w-full text-left px-6 py-5 flex justify-between items-center hover:bg-white/[0.02]"
+                            onclick="toggleFaq(this)">
+                            <span class="font-bold text-lg text-white" data-i18n="faq_4_q">Funciona com fotos
+                                (slideshow)?</span>
+                            <i data-lucide="chevron-down"
+                                class="w-5 h-5 text-slate-400 transition-transform duration-300 icon"></i>
+                        </button>
+                        <div
+                            class="px-6 text-slate-400 leading-relaxed max-h-0 opacity-0 overflow-hidden transition-all duration-300 content">
+                            <div class="pb-6" data-i18n="faq_4_a">Sim. Ao abrir um post de foto, o script detecta
+                                automaticamente e mostra um seletor para você escolher quais fotos baixar, ou baixar
+                                todas de uma vez.</div>
                         </div>
                     </div>
                 </div>
@@ -636,9 +680,9 @@
                         <pre><code id="source-code-block">// ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.1.0
+// @version      1.1.1
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
-// @author       Face Off
+// @author       Face Off and FStudio
 // @license      MIT
 // @match        https://*.tiktok.com/*
 // @match        https://ofaceoff.github.io/Tiktok-Downloader/*
@@ -827,9 +871,10 @@
             </div>
         </div>
         <p class="text-slate-400 font-medium" data-i18n="footer_1">Projeto Open Source criado por <span
-                class="text-white font-bold">Face Off</span>.</p>
-        <p class="mt-2 text-xs text-slate-600 max-w-md mx-auto" data-i18n="footer_2">Este projeto tem fins educacionais
-            e não possui afiliação oficial com a ByteDance, TikTok ou TikWM.</p>
+                class="text-white font-bold">Face Off</span> e <span
+                class="text-white font-bold">FStudio</span>.</p>
+        <p class="mt-2 text-xs text-slate-600 max-w-md mx-auto" data-i18n="footer_2">Este projeto não possui afiliação
+            oficial com a ByteDance, TikTok ou TikWM.</p>
     </footer>
 
     <script>
@@ -847,7 +892,7 @@
                 mobile_discord: "Comunidade",
                 current_version_prefix: "Versão atual ",
                 current_version_fallback: "Última versão disponível no GitHub",
-                hero_title: "Baixe vídeos do TikTok <br/>\n<span class=\"text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400\">como um Pro.</span>",
+                hero_title: "Baixe vídeos e fotos do TikTok <br/>\n<span class=\"text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400\">como um Pro.</span>",
                 hero_subtitle: "O Userscript definitivo. Injeta uma UI minimalista diretamente no site. Sem anúncios, em qualidade HD, sem marcas d'água e 100% open-source.",
                 hero_btn_install: "Instalar Agora",
                 hero_btn_tamper: "Obter Tampermonkey",
@@ -864,7 +909,7 @@
                 flow_2_title: "Bypass de CORS",
                 flow_2_desc: "O script comunica-se com a API do TikWM em segundo plano de forma invisível via Tampermonkey.",
                 flow_3_title: "Download Direto",
-                flow_3_desc: "O vídeo em HD é entregue diretamente no seu navegador, com barra de progresso em tempo real.",
+                flow_3_desc: "O vídeo em HD ou as fotos do post são entregues diretamente no seu navegador, com barra de progresso em tempo real.",
                 tech_title: "Tecnologia Embarcada",
                 tech_subtitle: "Recursos de nível enterprise dentro de um Userscript.",
                 tech_1_title: "OTA Updates",
@@ -879,6 +924,10 @@
                 tech_5_desc: "O arquivo não é salvo como 'video.mp4'. Usamos Regex para extrair o @usuario para uma nomenclatura perfeita.",
                 tech_6_title: "Transparente",
                 tech_6_desc: "Código aberto. Sem ofuscação, sem rastreadores. Você pode ler o que cada linha faz no nosso repositório.",
+                tech_7_title: "Modo Foto",
+                tech_7_desc: "Detecta posts de foto (slideshow) automaticamente e abre um seletor para escolher quais fotos baixar, ou baixar todas de uma vez.",
+                tech_8_title: "Miniatura Opcional",
+                tech_8_desc: "Um botão extra na barra deixa você também baixar a miniatura do vídeo junto com o arquivo principal.",
                 faq_title: "Dúvidas Frequentes",
                 faq_1_q: "Isso funciona no celular?",
                 faq_1_a: "O script foi desenhado para navegadores Desktop (Chrome, Edge, Firefox, Safari) utilizando extensões gerenciadoras. Navegadores mobile padrão geralmente não suportam extensões como Tampermonkey nativamente.",
@@ -886,6 +935,8 @@
                 faq_2_a: "Não. O script atua no cliente (seu navegador) apenas lendo a URL pública do vídeo e fazendo o download externamente. Ele não interage com sua conta logada.",
                 faq_3_q: "Por que usar o 'Loader' em vez do código inteiro?",
                 faq_3_a: "O código fonte muda frequentemente para acompanhar as atualizações do TikTok. O Loader faz a atualização silenciosa para você não precisar reinstalar manualmente.",
+                faq_4_q: "Funciona com fotos (slideshow)?",
+                faq_4_a: "Sim. Ao abrir um post de foto, o script detecta automaticamente e mostra um seletor para você escolher quais fotos baixar, ou baixar todas de uma vez.",
                 tut_title: "Instalação Simples.",
                 tut_subtitle: "Nós usamos a arquitetura de <strong>Client Loader (Stub)</strong>.<br/>Você instala apenas um cabeçalho pequeno que busca sempre a versão mais recente e segura direto do nosso GitHub.",
                 tut_1_title: "1. O Motor de Execução",
@@ -903,8 +954,8 @@
                 tut_4_box_title: "Não apareceu ou deu algum erro?",
                 tut_4_box_desc: "Tente reinstalar o script. Se o problema persistir, abra um ticket na nossa comunidade.",
                 tut_4_btn: "Suporte via Discord",
-                footer_1: "Projeto Open Source criado por <span class=\"text-white font-bold\">Face Off</span>.",
-                footer_2: "Este projeto tem fins educacionais e não possui afiliação oficial com a ByteDance, TikTok ou TikWM.",
+                footer_1: "Projeto Open Source criado por <span class=\"text-white font-bold\">Face Off</span> e <span class=\"text-white font-bold\">FStudio</span>.",
+                footer_2: "Este projeto não possui afiliação oficial com a ByteDance, TikTok ou TikWM.",
                 copied: "Copiado!"
             },
             en: {
@@ -918,7 +969,7 @@
                 mobile_discord: "Community",
                 current_version_prefix: "Current version ",
                 current_version_fallback: "Latest version available on GitHub",
-                hero_title: "Download TikTok videos <br/>\n<span class=\"text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400\">like a Pro.</span>",
+                hero_title: "Download TikTok videos & photos <br/>\n<span class=\"text-transparent bg-clip-text bg-gradient-to-r from-primary via-rose-400 to-orange-400\">like a Pro.</span>",
                 hero_subtitle: "The ultimate Userscript. Injects a minimalist UI directly into the site. No ads, HD quality, no watermarks, and 100% open-source.",
                 hero_btn_install: "Install Now",
                 hero_btn_tamper: "Get Tampermonkey",
@@ -935,7 +986,7 @@
                 flow_2_title: "CORS Bypass",
                 flow_2_desc: "The script communicates with the TikWM API in the background invisibly via Tampermonkey.",
                 flow_3_title: "Direct Download",
-                flow_3_desc: "The HD video is delivered directly to your browser, with a real-time progress bar.",
+                flow_3_desc: "The HD video or the photos from the post are delivered straight to your browser, with a real-time progress bar.",
                 tech_title: "Embedded Technology",
                 tech_subtitle: "Enterprise-grade features inside a Userscript.",
                 tech_1_title: "OTA Updates",
@@ -950,6 +1001,10 @@
                 tech_5_desc: "The file is not saved as 'video.mp4'. We use Regex to extract the @user for perfect naming.",
                 tech_6_title: "Transparent",
                 tech_6_desc: "Open source. No obfuscation, no trackers. You can read exactly what each line does in our repository.",
+                tech_7_title: "Photo Mode",
+                tech_7_desc: "Automatically detects photo (slideshow) posts and opens a picker so you can choose which photos to download, or grab them all at once.",
+                tech_8_title: "Optional Thumbnail",
+                tech_8_desc: "An extra button in the toolbar lets you also download the video's thumbnail alongside the main file.",
                 faq_title: "Frequently Asked Questions",
                 faq_1_q: "Does this work on mobile?",
                 faq_1_a: "The script is designed for Desktop browsers (Chrome, Edge, Firefox, Safari) using extension managers. Standard mobile browsers typically don't support extensions like Tampermonkey natively.",
@@ -957,6 +1012,8 @@
                 faq_2_a: "No. The script acts on the client (your browser) only by reading the public video URL and downloading it externally. It does not interact with your logged-in account.",
                 faq_3_q: "Why use the 'Loader' instead of the full code?",
                 faq_3_a: "The source code changes frequently to match TikTok's updates. The Loader updates silently so you don't have to reinstall manually.",
+                faq_4_q: "Does it work with photo posts (slideshows)?",
+                faq_4_a: "Yes. When you open a photo post, the script automatically detects it and shows a picker so you can choose which photos to download, or download them all at once.",
                 tut_title: "Simple Installation.",
                 tut_subtitle: "We use the <strong>Client Loader (Stub)</strong> architecture.<br/>You install only a small header that always fetches the latest and safest version directly from our GitHub.",
                 tut_1_title: "1. The Execution Engine",
@@ -974,8 +1031,8 @@
                 tut_4_box_title: "Didn't appear or got an error?",
                 tut_4_box_desc: "Try reinstalling the script. If the issue persists, open a ticket in our community.",
                 tut_4_btn: "Discord Support",
-                footer_1: "Open Source project created by <span class=\"text-white font-bold\">Face Off</span>.",
-                footer_2: "This project is for educational purposes and has no official affiliation with ByteDance, TikTok, or TikWM.",
+                footer_1: "Open Source project created by <span class=\"text-white font-bold\">Face Off</span> and <span class=\"text-white font-bold\">FStudio</span>.",
+                footer_2: "This project has no official affiliation with ByteDance, TikTok, or TikWM.",
                 copied: "Copied!"
             }
         };

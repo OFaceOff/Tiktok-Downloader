@@ -136,6 +136,6 @@ O Tik Downloader não coleta, armazena ou compartilha informações pessoais.
 
 ## 👤 Author
 
-**Face Off**
+**Face Off** and **FStudio**
 
 https://github.com/OFaceOff/Tiktok-Downloader
