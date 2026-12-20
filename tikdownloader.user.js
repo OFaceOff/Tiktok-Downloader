@@ -193,12 +193,6 @@
     const COLOR_DONE = '#4a4e57';
     const COLOR_DONE_HOVER = '#5a5f66';
 
-    // doneUrl is the URL of the single most recently completed download. It is kept across
-    // SPA navigation (TikTok swaps posts without a page reload) so the "already downloaded"
-    // look can be reapplied if the user scrolls back to that exact post later. btnState is
-    // never trusted on its own: isDoneHere() recomputes it from doneUrl + the current URL
-    // every time, so a download finishing after the user already moved on can never paint
-    // the done look onto whatever post they are looking at now.
     let doneUrl = null;
     const isDoneHere = () => !!doneUrl && window.location.href === doneUrl;
 
@@ -292,11 +286,6 @@
     document.body.appendChild(progressPanel);
 
     let customPositioned = false;
-    // Cached instead of re-measured on every mousemove: dock.getBoundingClientRect() forces
-    // a synchronous layout read, and calling it on each drag frame (read, then a left/top
-    // write, then another forced read next frame) is the classic layout-thrashing pattern.
-    // The dock's own size never changes mid-drag, so it only needs measuring once, at the
-    // start of a drag (and again after a resize).
     let dockWidth = 95, dockHeight = 55;
     const clampDockPosition = (left, top) => {
         const maxLeft = Math.max(4, window.innerWidth - dockWidth - 4);
@@ -427,10 +416,6 @@
         }
     };
 
-    // Called once a download actually finishes. `url` is the post it belonged to, captured
-    // at click time, not whatever the user may be looking at now. If they are still on that
-    // post, the muted "done" look applies immediately; if they already moved on, it stays
-    // silently remembered and only shows up if they scroll back to that exact post.
     const markDone = (url) => {
         doneUrl = url;
         syncDoneVisual();
@@ -464,10 +449,6 @@
 
     const isUserCancelled = (err) => !!err && (err.error === 'USER_CANCELLED' || err.reason === 'USER_CANCELLED');
 
-    // `url` is the post this result belongs to (captured at click time). If the user has
-    // since navigated to a different post, flashing red/green on the button they are
-    // looking at right now would misreport what actually happened to it, so the flash is
-    // skipped and the button just quietly returns to whatever is true for the current post.
     const showError = (errorMessage, url) => {
         if (url && window.location.href !== url) { resetButton(); return; }
         clearDone();
