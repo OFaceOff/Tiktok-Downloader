@@ -756,7 +756,7 @@
                         <pre><code id="source-code-block">// ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.1.2
+// @version      1.1.3
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -811,7 +811,7 @@
             z-index: 9999999;
             opacity: 0;
             transform: translateY(-20px);
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transition: opacity 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             display: flex;
             align-items: center;
             gap: 16px;
@@ -902,7 +902,8 @@
     };
 
     init();
-})();</code></pre>
+})();
+</code></pre>
                     </div>
                 </div>
 
@@ -1163,10 +1164,18 @@
         applyTranslations();
 
         function switchTab(tabId) {
+            const target = document.getElementById(tabId);
+            if (target.classList.contains('active')) return;
             document.querySelectorAll('.tab-content').forEach(tab => {
                 tab.classList.remove('active');
             });
-            document.getElementById(tabId).classList.add('active');
+            // display:none -> block and opacity:0 -> 1 both come from the same "active"
+            // class, so without this the fade never had a frame to transition from; this
+            // pins opacity at 0 for one tick so the CSS transition actually has somewhere
+            // to animate from, same trick toggleMobileMenu already uses below.
+            target.style.opacity = '0';
+            target.classList.add('active');
+            setTimeout(() => { target.style.opacity = ''; }, 10);
 
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.remove('active', 'text-primary');
@@ -1193,9 +1202,13 @@
             lucide.createIcons();
         }
 
+        let navScrolled = false;
         window.addEventListener('scroll', () => {
+            const scrolled = window.scrollY > 20;
+            if (scrolled === navScrolled) return; // skip redundant class churn on every scroll tick
+            navScrolled = scrolled;
             const nav = document.getElementById('navbar');
-            if (window.scrollY > 20) {
+            if (scrolled) {
                 nav.classList.add('bg-[#090b14]/80', 'backdrop-blur-lg', 'border-b', 'border-white/5', 'py-3');
                 nav.classList.remove('bg-transparent', 'py-5');
             } else {
@@ -1219,35 +1232,39 @@
             }
         }
 
-        function copySourceCode() {
+        async function copySourceCode() {
             const codeBlock = document.getElementById('source-code-block');
             const btn = document.getElementById('copy-btn');
+            const text = codeBlock.innerText;
 
-            const textarea = document.createElement('textarea');
-            textarea.value = codeBlock.innerText;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
+            let copied = false;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try { await navigator.clipboard.writeText(text); copied = true; } catch (err) { }
+            }
+            if (!copied) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try { document.execCommand('copy'); copied = true; } catch (err) { }
+                document.body.removeChild(textarea);
+            }
+            if (!copied) return;
 
-            try {
-                document.execCommand('copy');
+            const originalHTML = `<i data-lucide="copy" class="w-4 h-4"></i> <span data-i18n="tut_3_copy">${translations[currentLang].tut_3_copy}</span>`;
+            btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-green-400"></i> <span class="text-green-400" data-i18n="copied">${translations[currentLang].copied}</span>`;
+            btn.classList.add('bg-green-500/20');
+            btn.classList.remove('bg-white/10');
+            lucide.createIcons();
 
-                const originalHTML = `<i data-lucide="copy" class="w-4 h-4"></i> <span data-i18n="tut_3_copy">${translations[currentLang].tut_3_copy}</span>`;
-                btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-green-400"></i> <span class="text-green-400" data-i18n="copied">${translations[currentLang].copied}</span>`;
-                btn.classList.add('bg-green-500/20');
-                btn.classList.remove('bg-white/10');
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.classList.remove('bg-green-500/20');
+                btn.classList.add('bg-white/10');
                 lucide.createIcons();
-
-                setTimeout(() => {
-                    btn.innerHTML = originalHTML;
-                    btn.classList.remove('bg-green-500/20');
-                    btn.classList.add('bg-white/10');
-                    lucide.createIcons();
-                }, 2000);
-            } catch (err) { }
-
-            document.body.removeChild(textarea);
+            }, 2000);
         }
 
         let cachedLiveVersion = null;
