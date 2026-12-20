@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      5.0.2
+// @version      5.0.4
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -26,8 +26,12 @@
 
     const CONFIG = {
         REPO_URL: 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.user.js',
+        CLIENT_REPO_URL: 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js',
         CACHE_VER_KEY: 'tikDownloader_version',
-        CACHE_CODE_KEY: 'tikDownloader_code'
+        CACHE_CODE_KEY: 'tikDownloader_code',
+        CLIENT_UPDATE_NOTIFIED_VER_KEY: 'tikDownloader_clientUpdateNotifiedVer',
+        CLIENT_UPDATE_NOTIFIED_AT_KEY: 'tikDownloader_clientUpdateNotifiedAt',
+        CLIENT_UPDATE_COOLDOWN_MS: 6 * 60 * 60 * 1000
     };
 
     const LANG_KEY = 'tikDownloader_lang';
@@ -59,10 +63,10 @@
 
     if (typeof GM_registerMenuCommand === 'function') {
         const langLabel = langPref === 'pt'
-            ? '🌐Lang: Português'
+            ? '🌐 Lang: Português'
             : langPref === 'en'
-                ? '🌐Lang: English'
-                : '🌐Lang: Automatic';
+                ? '🌐 Lang: English'
+                : '🌐 Lang: Automatic';
         const posLabel = isPt ? '📍 Resetar posição do ícone' : '📍 Reset icon position';
         const themeLabel = themePref === 'light'
             ? (isPt ? '☀️ Tema: Claro' : '☀️ Theme: Light')
@@ -75,10 +79,14 @@
     const i18n = {
         updated: (ver) => isPt
             ? `Tik Downloader atualizado para a v${ver}`
-            : `Tik Downloader updated to v${ver}`
+            : `Tik Downloader updated to v${ver}`,
+        clientUpdateAvailable: (ver) => isPt
+            ? `Nova versão do Client disponível (v${ver})`
+            : `New Client version available (v${ver})`,
+        updateNow: isPt ? 'Atualizar agora' : 'Update now'
     };
 
-    const showToast = (version) => {
+    const createToast = (message, options = {}) => {
         const toast = document.createElement('div');
 
         toast.style.cssText = `
@@ -103,7 +111,36 @@
         `;
 
         const msg = document.createElement('span');
-        msg.textContent = i18n.updated(version);
+        msg.textContent = message;
+        toast.appendChild(msg);
+
+        const removeToast = () => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-20px)';
+            setTimeout(() => toast.remove(), 400);
+        };
+
+        let actionBtn = null;
+        if (options.actionLabel) {
+            actionBtn = document.createElement('div');
+            actionBtn.textContent = options.actionLabel;
+            actionBtn.style.cssText = `
+                cursor: pointer;
+                padding: 4px 10px;
+                border-radius: 999px;
+                background: rgba(0, 200, 81, 0.15);
+                border: 1px solid rgba(0, 200, 81, 0.4);
+                white-space: nowrap;
+                transition: background 0.2s ease;
+            `;
+            actionBtn.onmouseover = () => actionBtn.style.background = 'rgba(0, 200, 81, 0.3)';
+            actionBtn.onmouseout = () => actionBtn.style.background = 'rgba(0, 200, 81, 0.15)';
+            actionBtn.onclick = () => {
+                if (options.onAction) options.onAction();
+                removeToast();
+            };
+            toast.appendChild(actionBtn);
+        }
 
         const closeBtn = document.createElement('div');
         closeBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
@@ -119,7 +156,6 @@
         closeBtn.onmouseover = () => closeBtn.style.opacity = '1';
         closeBtn.onmouseout = () => closeBtn.style.opacity = '0.6';
 
-        toast.appendChild(msg);
         toast.appendChild(closeBtn);
         document.body.appendChild(toast);
 
@@ -128,18 +164,60 @@
             toast.style.transform = 'translateY(0)';
         });
 
-        const removeToast = () => {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(-20px)';
-            setTimeout(() => toast.remove(), 400);
-        };
-
         const timer = setTimeout(removeToast, 30000);
 
         closeBtn.onclick = () => {
             clearTimeout(timer);
             removeToast();
         };
+    };
+
+    const showToast = (version) => createToast(i18n.updated(version));
+
+    const isNewerVersion = (remote, local) => {
+        const r = String(remote).split('.').map(Number);
+        const l = String(local).split('.').map(Number);
+        for (let i = 0; i < Math.max(r.length, l.length); i++) {
+            const rv = r[i] || 0;
+            const lv = l[i] || 0;
+            if (rv !== lv) return rv > lv;
+        }
+        return false;
+    };
+
+    const checkClientUpdate = () => {
+        if (typeof GM_info === 'undefined' || !GM_info.script) return;
+        const localVer = GM_info.script.version;
+
+        GM_xmlhttpRequest({
+            method: 'GET',
+            url: `${CONFIG.CLIENT_REPO_URL}?t=${Date.now()}`,
+            timeout: 15000,
+            onload: (res) => {
+                if (res.status !== 200) return;
+
+                const versionMatch = res.responseText.match(/@version\s+([0-9.]+)/);
+                if (!versionMatch) return;
+                const remoteVer = versionMatch[1];
+
+                if (!isNewerVersion(remoteVer, localVer)) return;
+
+                const lastNotifiedVer = GM_getValue(CONFIG.CLIENT_UPDATE_NOTIFIED_VER_KEY, '');
+                const lastNotifiedAt = GM_getValue(CONFIG.CLIENT_UPDATE_NOTIFIED_AT_KEY, 0);
+                const recentlyNotified = lastNotifiedVer === remoteVer && (Date.now() - lastNotifiedAt) < CONFIG.CLIENT_UPDATE_COOLDOWN_MS;
+                if (recentlyNotified) return;
+
+                GM_setValue(CONFIG.CLIENT_UPDATE_NOTIFIED_VER_KEY, remoteVer);
+                GM_setValue(CONFIG.CLIENT_UPDATE_NOTIFIED_AT_KEY, Date.now());
+
+                createToast(i18n.clientUpdateAvailable(remoteVer), {
+                    actionLabel: i18n.updateNow,
+                    onAction: () => window.open(CONFIG.CLIENT_REPO_URL, '_blank')
+                });
+            },
+            onerror: () => {},
+            ontimeout: () => {}
+        });
     };
 
     const isValidCore = (code) => typeof code === 'string' && code.includes('==UserScript==') && /@version\s+[0-9.]+/.test(code);
@@ -184,6 +262,8 @@
             onerror: (err) => console.error('[TikDownloader] Update check failed:', err),
             ontimeout: () => console.error('[TikDownloader] Update check timed out.')
         });
+
+        checkClientUpdate();
     };
 
     init();
