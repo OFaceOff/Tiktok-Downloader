@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      1.1.2
+// @version      1.1.3
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -56,7 +56,7 @@
             z-index: 9999999;
             opacity: 0;
             transform: translateY(-20px);
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transition: opacity 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             display: flex;
             align-items: center;
             gap: 16px;

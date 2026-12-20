@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      3.3.0
-// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator.
+// @version      3.4.0
+// @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator that stays accurate even if you switch videos mid-download.
 // @author       Face Off and FStudio
 // @license      MIT
 // @match        https://*.tiktok.com/*
@@ -119,6 +119,7 @@
     const thumbToggle = document.createElement('button');
     thumbToggle.innerHTML = icons.image;
     thumbToggle.title = downloadThumbToo ? i18n.thumbToggleOn : i18n.thumbToggleOff;
+    thumbToggle.setAttribute('aria-label', thumbToggle.title);
     thumbToggle.style.cssText = `
         width: 40px;
         height: 40px;
@@ -140,6 +141,7 @@
     const btn = document.createElement('button');
     btn.innerHTML = icons.tiktok;
     btn.title = i18n.tooltip;
+    btn.setAttribute('aria-label', i18n.tooltip);
     btn.style.cssText = `
         position: relative;
         z-index: 999999;
@@ -150,7 +152,7 @@
         border-radius: 50%;
         cursor: pointer;
         box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -190,10 +192,18 @@
     const COLOR_IDLE_HOVER = '#e0274c';
     const COLOR_DONE = '#4a4e57';
     const COLOR_DONE_HOVER = '#5a5f66';
-    let btnState = 'idle';
 
-    btn.onmouseover = () => { if (!btn.disabled) { btn.style.backgroundColor = btnState === 'done' ? COLOR_DONE_HOVER : COLOR_IDLE_HOVER; btn.style.transform = 'scale(1.05)'; } };
-    btn.onmouseout = () => { if (!btn.disabled) { btn.style.backgroundColor = btnState === 'done' ? COLOR_DONE : COLOR_IDLE; btn.style.transform = 'scale(1)'; } };
+    // doneUrl is the URL of the single most recently completed download. It is kept across
+    // SPA navigation (TikTok swaps posts without a page reload) so the "already downloaded"
+    // look can be reapplied if the user scrolls back to that exact post later. btnState is
+    // never trusted on its own: isDoneHere() recomputes it from doneUrl + the current URL
+    // every time, so a download finishing after the user already moved on can never paint
+    // the done look onto whatever post they are looking at now.
+    let doneUrl = null;
+    const isDoneHere = () => !!doneUrl && window.location.href === doneUrl;
+
+    btn.onmouseover = () => { if (!btn.disabled) { btn.style.backgroundColor = isDoneHere() ? COLOR_DONE_HOVER : COLOR_IDLE_HOVER; btn.style.transform = 'scale(1.05)'; } };
+    btn.onmouseout = () => { if (!btn.disabled) { btn.style.backgroundColor = isDoneHere() ? COLOR_DONE : COLOR_IDLE; btn.style.transform = 'scale(1)'; } };
     btn.onmousedown = () => { if (!btn.disabled) btn.style.transform = 'scale(0.95)'; };
     btn.onmouseup = () => { if (!btn.disabled) btn.style.transform = 'scale(1.05)'; };
 
@@ -218,6 +228,7 @@
         downloadThumbToo = !downloadThumbToo;
         gmSet('tikDownloader_downloadThumb', downloadThumbToo);
         thumbToggle.title = downloadThumbToo ? i18n.thumbToggleOn : i18n.thumbToggleOff;
+        thumbToggle.setAttribute('aria-label', thumbToggle.title);
         thumbToggle.style.backgroundColor = downloadThumbToo ? '#fe2c55' : 'rgba(255,255,255,0.1)';
         thumbDot.style.display = downloadThumbToo ? 'block' : 'none';
     });
@@ -263,11 +274,13 @@
 
     const fillBar = document.createElement('div');
     fillBar.style.cssText = `
-        width: 0%;
+        width: 100%;
         height: 100%;
         background-color: #fe2c55;
         border-radius: 3px;
-        transition: width 0.2s ease, background-color 0.3s ease;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.2s ease, background-color 0.3s ease;
     `;
 
     trackBar.appendChild(fillBar);
@@ -279,12 +292,15 @@
     document.body.appendChild(progressPanel);
 
     let customPositioned = false;
+    // Cached instead of re-measured on every mousemove: dock.getBoundingClientRect() forces
+    // a synchronous layout read, and calling it on each drag frame (read, then a left/top
+    // write, then another forced read next frame) is the classic layout-thrashing pattern.
+    // The dock's own size never changes mid-drag, so it only needs measuring once, at the
+    // start of a drag (and again after a resize).
+    let dockWidth = 95, dockHeight = 55;
     const clampDockPosition = (left, top) => {
-        const rect = dock.getBoundingClientRect();
-        const w = rect.width || 95;
-        const h = rect.height || 55;
-        const maxLeft = Math.max(4, window.innerWidth - w - 4);
-        const maxTop = Math.max(4, window.innerHeight - h - 4);
+        const maxLeft = Math.max(4, window.innerWidth - dockWidth - 4);
+        const maxTop = Math.max(4, window.innerHeight - dockHeight - 4);
         return {
             left: Math.min(Math.max(4, left), maxLeft),
             top: Math.min(Math.max(4, top), maxTop)
@@ -323,6 +339,8 @@
             suppressClick = true;
             btn.style.cursor = 'grabbing';
             const rect = dock.getBoundingClientRect();
+            dockWidth = rect.width || 95;
+            dockHeight = rect.height || 55;
             dragOffsetX = pressStartX - rect.left;
             dragOffsetY = pressStartY - rect.top;
         }
@@ -344,6 +362,8 @@
     const onWindowResize = () => {
         if (!customPositioned) return;
         const rect = dock.getBoundingClientRect();
+        dockWidth = rect.width || 95;
+        dockHeight = rect.height || 55;
         const pos = clampDockPosition(rect.left, rect.top);
         dock.style.left = pos.left + 'px';
         dock.style.top = pos.top + 'px';
@@ -368,12 +388,29 @@
         window.removeEventListener('resize', onWindowResize);
     });
 
+    let hideTimer = null;
     const updateUI = (text, percent, color = '#fe2c55') => {
+        clearTimeout(hideTimer);
         progressPanel.style.opacity = '1';
         progressPanel.style.visibility = 'visible';
         progressText.innerText = text;
-        fillBar.style.width = `${percent}%`;
+        fillBar.style.transform = `scaleX(${percent / 100})`;
         fillBar.style.backgroundColor = color;
+    };
+
+    const syncDoneVisual = () => {
+        if (btn.disabled) return;
+        if (isDoneHere()) {
+            btn.style.backgroundColor = COLOR_DONE;
+            btn.title = i18n.tooltipDone;
+            btn.setAttribute('aria-label', i18n.tooltipDone);
+            if (!doneBadge.parentElement) btn.appendChild(doneBadge);
+        } else {
+            if (doneBadge.parentElement) doneBadge.remove();
+            btn.style.backgroundColor = COLOR_IDLE;
+            btn.title = i18n.tooltip;
+            btn.setAttribute('aria-label', i18n.tooltip);
+        }
     };
 
     const setLoading = (loading) => {
@@ -384,45 +421,35 @@
         } else {
             btn.innerHTML = icons.tiktok;
             btn.appendChild(thumbDot);
-            if (btnState === 'done') btn.appendChild(doneBadge);
-            btn.style.backgroundColor = btnState === 'done' ? COLOR_DONE : COLOR_IDLE;
-            btn.title = btnState === 'done' ? i18n.tooltipDone : i18n.tooltip;
+            syncDoneVisual();
             btn.style.opacity = '1';
             btn.style.transform = 'scale(1)';
         }
     };
 
-    let doneUrl = null;
+    // Called once a download actually finishes. `url` is the post it belonged to, captured
+    // at click time, not whatever the user may be looking at now. If they are still on that
+    // post, the muted "done" look applies immediately; if they already moved on, it stays
+    // silently remembered and only shows up if they scroll back to that exact post.
     const markDone = (url) => {
         doneUrl = url;
-        btnState = 'done';
-        if (!btn.disabled) {
-            btn.style.backgroundColor = COLOR_DONE;
-            btn.title = i18n.tooltipDone;
-            if (!doneBadge.parentElement) btn.appendChild(doneBadge);
-        }
+        syncDoneVisual();
     };
     const clearDone = () => {
         doneUrl = null;
-        btnState = 'idle';
-        if (doneBadge.parentElement) doneBadge.remove();
-        if (!btn.disabled) {
-            btn.style.backgroundColor = COLOR_IDLE;
-            btn.title = i18n.tooltip;
-        }
+        syncDoneVisual();
     };
 
-    const doneWatcher = setInterval(() => {
-        if (doneUrl && window.location.href !== doneUrl && !btn.disabled) clearDone();
-    }, 1000);
+    const doneWatcher = setInterval(syncDoneVisual, 1000);
     window.__tikDownloaderCleanup.push(() => clearInterval(doneWatcher));
 
     const resetButton = () => {
         setLoading(false);
         progressPanel.style.opacity = '0';
-        setTimeout(() => {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
             progressPanel.style.visibility = 'hidden';
-            fillBar.style.width = '0%';
+            fillBar.style.transform = 'scaleX(0)';
         }, 300);
     };
 
@@ -437,7 +464,12 @@
 
     const isUserCancelled = (err) => !!err && (err.error === 'USER_CANCELLED' || err.reason === 'USER_CANCELLED');
 
-    const showError = (errorMessage) => {
+    // `url` is the post this result belongs to (captured at click time). If the user has
+    // since navigated to a different post, flashing red/green on the button they are
+    // looking at right now would misreport what actually happened to it, so the flash is
+    // skipped and the button just quietly returns to whatever is true for the current post.
+    const showError = (errorMessage, url) => {
+        if (url && window.location.href !== url) { resetButton(); return; }
         clearDone();
         btn.innerHTML = icons.error;
         btn.style.backgroundColor = '#ff4444';
@@ -447,7 +479,8 @@
         scheduleReset(4000);
     };
 
-    const showSuccess = () => {
+    const showSuccess = (url) => {
+        if (url && window.location.href !== url) { resetButton(); return; }
         btn.innerHTML = icons.success;
         btn.style.backgroundColor = '#00c851';
         updateUI(i18n.success, 100, '#00c851');
@@ -529,6 +562,7 @@
         const closeBtn = document.createElement('button');
         closeBtn.innerHTML = icons.close;
         closeBtn.title = i18n.modalClose;
+        closeBtn.setAttribute('aria-label', i18n.modalClose);
         closeBtn.style.cssText = `background:rgba(255,255,255,0.08);border:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;`;
         closeBtn.addEventListener('click', closeModal);
 
@@ -541,6 +575,10 @@
         images.forEach((img, idx) => {
             const cell = document.createElement('div');
             cell.style.cssText = `position:relative;aspect-ratio:9/16;border-radius:10px;overflow:hidden;cursor:pointer;border:2px solid #fe2c55;transition:border-color 0.15s ease;`;
+            cell.tabIndex = 0;
+            cell.setAttribute('role', 'checkbox');
+            cell.setAttribute('aria-checked', 'true');
+            cell.setAttribute('aria-label', `${i18n.modalTitle} ${idx + 1}`);
 
             const imageEl = document.createElement('img');
             imageEl.src = img.preview;
@@ -567,17 +605,23 @@
             grid.appendChild(cell);
             cellRefs.push({ cell, check });
 
-            cell.addEventListener('click', () => {
+            const toggleCell = () => {
                 if (selected.has(idx)) {
                     selected.delete(idx);
                     cell.style.borderColor = 'rgba(255,255,255,0.15)';
                     check.style.display = 'none';
+                    cell.setAttribute('aria-checked', 'false');
                 } else {
                     selected.add(idx);
                     cell.style.borderColor = '#fe2c55';
                     check.style.display = 'flex';
+                    cell.setAttribute('aria-checked', 'true');
                 }
                 syncFooter();
+            };
+            cell.addEventListener('click', toggleCell);
+            cell.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCell(); }
             });
         });
 
@@ -607,10 +651,12 @@
                     selected.delete(idx);
                     cell.style.borderColor = 'rgba(255,255,255,0.15)';
                     check.style.display = 'none';
+                    cell.setAttribute('aria-checked', 'false');
                 } else {
                     selected.add(idx);
                     cell.style.borderColor = '#fe2c55';
                     check.style.display = 'flex';
+                    cell.setAttribute('aria-checked', 'true');
                 }
             });
             syncFooter();
@@ -671,14 +717,14 @@
         try {
             res = await tikwmFetch(pageUrl);
         } catch (err) {
-            if (err && err.kind === 'timeout') showError(i18n.errTimeout);
-            else showError(i18n.errOffline);
+            if (err && err.kind === 'timeout') showError(i18n.errTimeout, pageUrl);
+            else showError(i18n.errOffline, pageUrl);
             return;
         }
 
         if (!res || res.code !== 0 || !res.data) {
             const msg = (res && res.msg) ? res.msg.substring(0, 25) : i18n.errFail;
-            showError(i18n.errPrefix + msg);
+            showError(i18n.errPrefix + msg, pageUrl);
             return;
         }
 
@@ -688,7 +734,7 @@
             resetButton();
             const images = normalizeImages(data.images);
             if (images.length === 0) {
-                showError(i18n.errNotFound);
+                showError(i18n.errNotFound, pageUrl);
                 return;
             }
             openPhotoModal(images, baseName, pageUrl);
@@ -697,7 +743,7 @@
 
         const downloadUrl = data.hdplay || data.play;
         if (!downloadUrl) {
-            showError(i18n.errNotFound);
+            showError(i18n.errNotFound, pageUrl);
             return;
         }
 
@@ -718,7 +764,7 @@
             });
         } catch (err) {
             if (isUserCancelled(err)) resetButton();
-            else showError(i18n.errBlocked);
+            else showError(i18n.errBlocked, pageUrl);
             return;
         }
 
@@ -729,6 +775,6 @@
         }
 
         markDone(pageUrl);
-        showSuccess();
+        showSuccess(pageUrl);
     });
 })();
