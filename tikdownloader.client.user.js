@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      5.0.1
+// @version      5.0.2
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -32,7 +32,9 @@
 
     const LANG_KEY = 'tikDownloader_lang';
     const DOCK_POS_KEY = 'tikDownloader_dockPos';
+    const THEME_KEY = 'tikDownloader_theme';
     const langPref = GM_getValue(LANG_KEY, 'auto');
+    const themePref = GM_getValue(THEME_KEY, 'dark');
     const isPt = langPref === 'pt'
         ? true
         : langPref === 'en'
@@ -50,15 +52,24 @@
         location.reload();
     };
 
+    const cycleTheme = () => {
+        GM_setValue(THEME_KEY, themePref === 'light' ? 'dark' : 'light');
+        location.reload();
+    };
+
     if (typeof GM_registerMenuCommand === 'function') {
         const langLabel = langPref === 'pt'
-            ? '🌐 Idioma/Language: Português'
+            ? '🌐Lang: Português'
             : langPref === 'en'
-                ? '🌐 Idioma/Language: English'
-                : '🌐 Idioma/Language: Automático/Auto';
+                ? '🌐Lang: English'
+                : '🌐Lang: Automatic';
         const posLabel = isPt ? '📍 Resetar posição do ícone' : '📍 Reset icon position';
+        const themeLabel = themePref === 'light'
+            ? (isPt ? '☀️ Tema: Claro' : '☀️ Theme: Light')
+            : (isPt ? '🌙 Tema: Escuro' : '🌙 Theme: Dark');
         GM_registerMenuCommand(langLabel, cycleLang);
         GM_registerMenuCommand(posLabel, resetDockPosition);
+        GM_registerMenuCommand(themeLabel, cycleTheme);
     }
 
     const i18n = {

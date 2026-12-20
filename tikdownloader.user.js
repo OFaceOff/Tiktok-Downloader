@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      5.0.1
+// @version      5.0.2
 // @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator that stays accurate even if you switch videos mid-download.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -33,12 +33,50 @@
 
     const LANG_KEY = 'tikDownloader_lang';
     const DOCK_POS_KEY = 'tikDownloader_dockPos';
+    const THEME_KEY = 'tikDownloader_theme';
     const langPref = gmGet(LANG_KEY, 'auto');
     const isPt = langPref === 'pt'
         ? true
         : langPref === 'en'
             ? false
             : (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
+
+    const isLightTheme = gmGet(THEME_KEY, 'dark') === 'light';
+    const theme = isLightTheme ? {
+        overlayBg: 'rgba(241,243,247,0.85)',
+        cardBg: '#ffffff',
+        cardBorder: 'rgba(0,0,0,0.08)',
+        divider: 'rgba(0,0,0,0.08)',
+        shadow: '0 20px 60px rgba(20,21,26,0.18)',
+        text: '#14151a',
+        textMuted: '#6b7280',
+        chipBg: 'rgba(0,0,0,0.06)',
+        cellBorderOff: 'rgba(0,0,0,0.12)',
+        placeholderBg: '#e9eaf0',
+        placeholderStroke: '#9aa1ad',
+        badgeBg: 'rgba(255,255,255,0.85)',
+        badgeText: '#14151a',
+        panelBg: 'rgba(255,255,255,0.95)',
+        panelText: '#14151a',
+        trackBg: 'rgba(0,0,0,0.1)'
+    } : {
+        overlayBg: 'rgba(9,11,20,0.85)',
+        cardBg: '#12141d',
+        cardBorder: 'rgba(255,255,255,0.08)',
+        divider: 'rgba(255,255,255,0.06)',
+        shadow: '0 20px 60px rgba(0,0,0,0.6)',
+        text: '#ffffff',
+        textMuted: '#9ca3af',
+        chipBg: 'rgba(255,255,255,0.08)',
+        cellBorderOff: 'rgba(255,255,255,0.15)',
+        placeholderBg: '#1e2230',
+        placeholderStroke: '#4b5566',
+        badgeBg: 'rgba(0,0,0,0.6)',
+        badgeText: '#ffffff',
+        panelBg: 'rgba(22,24,35,0.9)',
+        panelText: '#ffffff',
+        trackBg: 'rgba(255,255,255,0.2)'
+    };
 
     const i18n = {
         tooltip: isPt ? "Baixar sem marca d'água. Segure e arraste para mover o ícone." : "Download without watermark. Hold and drag to move the icon.",
@@ -76,9 +114,9 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
         success: `<svg ${svgConfig} viewBox="0 0 448 512"><path d="M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z"/></svg>`,
         error: `<svg ${svgConfig} viewBox="0 0 512 512"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24V264c0 13.3-10.7 24-24 24s-24-10.7-24-24V152c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z"/></svg>`,
         image: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.35-4.35a2 2 0 0 0-2.83 0L5 19"/></svg>`,
-        close: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+        close: (color) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
         checkSmall: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
-        imagePlaceholder: `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#1e2230;"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4b5566" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.35-4.35a2 2 0 0 0-2.83 0L5 19"/></svg></div>`
+        imagePlaceholder: (bg, stroke) => `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:${bg};"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.35-4.35a2 2 0 0 0-2.83 0L5 19"/></svg></div>`
     };
 
     let downloadThumbToo = !!gmGet('tikDownloader_downloadThumb', false);
@@ -207,7 +245,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
         z-index: 999999;
         width: 220px;
         box-sizing: border-box;
-        background-color: rgba(22, 24, 35, 0.9);
+        background-color: ${theme.panelBg};
         backdrop-filter: blur(5px);
         border-radius: 8px;
         padding: 12px;
@@ -220,7 +258,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
     const progressText = document.createElement('div');
     progressText.innerText = i18n.processing;
     progressText.style.cssText = `
-        color: white;
+        color: ${theme.panelText};
         font-size: 13px;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-weight: 600;
@@ -232,7 +270,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
     trackBar.style.cssText = `
         width: 100%;
         height: 6px;
-        background-color: rgba(255,255,255,0.2);
+        background-color: ${theme.trackBg};
         border-radius: 3px;
         overflow: hidden;
     `;
@@ -518,26 +556,26 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
 
         const overlay = document.createElement('div');
         overlay.id = 'tikdl-modal-overlay';
-        overlay.style.cssText = `position:fixed;inset:0;background:rgba(9,11,20,0.85);backdrop-filter:blur(6px);z-index:9999998;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;`;
+        overlay.style.cssText = `position:fixed;inset:0;background:${theme.overlayBg};backdrop-filter:blur(6px);z-index:9999998;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;`;
         overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
         document.addEventListener('keydown', onModalKeydown);
         window.__tikDownloaderCleanup.push(() => document.removeEventListener('keydown', onModalKeydown));
 
         const card = document.createElement('div');
-        card.style.cssText = `background:#12141d;border:1px solid rgba(255,255,255,0.08);border-radius:20px;width:100%;max-width:420px;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.6);overflow:hidden;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;`;
+        card.style.cssText = `background:${theme.cardBg};border:1px solid ${theme.cardBorder};border-radius:20px;width:100%;max-width:420px;max-height:82vh;display:flex;flex-direction:column;box-shadow:${theme.shadow};overflow:hidden;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;`;
 
         const header = document.createElement('div');
-        header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid rgba(255,255,255,0.06);`;
+        header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid ${theme.divider};`;
 
         const title = document.createElement('div');
         title.textContent = i18n.modalTitle;
-        title.style.cssText = `color:white;font-weight:700;font-size:15px;`;
+        title.style.cssText = `color:${theme.text};font-weight:700;font-size:15px;`;
 
         const closeBtn = document.createElement('button');
-        closeBtn.innerHTML = icons.close;
+        closeBtn.innerHTML = icons.close(theme.text);
         closeBtn.title = i18n.modalClose;
         closeBtn.setAttribute('aria-label', i18n.modalClose);
-        closeBtn.style.cssText = `background:rgba(255,255,255,0.08);border:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;`;
+        closeBtn.style.cssText = `background:${theme.chipBg};border:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;`;
         closeBtn.addEventListener('click', closeModal);
 
         header.appendChild(title);
@@ -557,17 +595,17 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
             const imageEl = document.createElement('img');
             imageEl.src = img.preview;
             imageEl.loading = 'lazy';
-            imageEl.style.cssText = `width:100%;height:100%;object-fit:cover;display:block;background:#1e2230;`;
+            imageEl.style.cssText = `width:100%;height:100%;object-fit:cover;display:block;background:${theme.placeholderBg};`;
             imageEl.onerror = () => {
                 imageEl.remove();
                 const placeholder = document.createElement('div');
-                placeholder.innerHTML = icons.imagePlaceholder;
+                placeholder.innerHTML = icons.imagePlaceholder(theme.placeholderBg, theme.placeholderStroke);
                 cell.insertBefore(placeholder.firstChild, cell.firstChild);
             };
 
             const badge = document.createElement('div');
             badge.textContent = (idx + 1).toString();
-            badge.style.cssText = `position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,0.6);color:white;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;`;
+            badge.style.cssText = `position:absolute;bottom:4px;left:4px;background:${theme.badgeBg};color:${theme.badgeText};font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;`;
 
             const check = document.createElement('div');
             check.innerHTML = icons.checkSmall;
@@ -582,7 +620,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
             const toggleCell = () => {
                 if (selected.has(idx)) {
                     selected.delete(idx);
-                    cell.style.borderColor = 'rgba(255,255,255,0.15)';
+                    cell.style.borderColor = theme.cellBorderOff;
                     check.style.display = 'none';
                     cell.setAttribute('aria-checked', 'false');
                 } else {
@@ -600,13 +638,13 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
         });
 
         const statusLine = document.createElement('div');
-        statusLine.style.cssText = `padding:0 18px;color:#9ca3af;font-size:12px;font-weight:600;min-height:16px;`;
+        statusLine.style.cssText = `padding:0 18px;color:${theme.textMuted};font-size:12px;font-weight:600;min-height:16px;`;
 
         const footer = document.createElement('div');
-        footer.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid rgba(255,255,255,0.06);`;
+        footer.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-top:1px solid ${theme.divider};`;
 
         const selectAllBtn = document.createElement('button');
-        selectAllBtn.style.cssText = `background:transparent;border:none;color:#9ca3af;font-size:13px;font-weight:600;cursor:pointer;`;
+        selectAllBtn.style.cssText = `background:transparent;border:none;color:${theme.textMuted};font-size:13px;font-weight:600;cursor:pointer;`;
 
         const downloadBtn = document.createElement('button');
         downloadBtn.style.cssText = `background:#fe2c55;border:none;color:white;font-weight:700;font-size:14px;padding:10px 20px;border-radius:999px;cursor:pointer;transition:opacity 0.2s ease;`;
@@ -623,7 +661,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
             cellRefs.forEach(({ cell, check }, idx) => {
                 if (allSelected) {
                     selected.delete(idx);
-                    cell.style.borderColor = 'rgba(255,255,255,0.15)';
+                    cell.style.borderColor = theme.cellBorderOff;
                     check.style.display = 'none';
                     cell.setAttribute('aria-checked', 'false');
                 } else {
