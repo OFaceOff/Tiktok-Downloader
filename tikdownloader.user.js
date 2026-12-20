@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      3.4.0
+// @version      5.0.0
 // @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator that stays accurate even if you switch videos mid-download.
 // @author       Face Off and FStudio
 // @license      MIT
