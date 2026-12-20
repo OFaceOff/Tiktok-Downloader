@@ -753,157 +753,7 @@
 
                     <div
                         class="p-6 md:p-8 overflow-x-auto overflow-y-auto max-h-[350px] text-sm md:text-base font-mono text-slate-300 leading-relaxed bg-[#0b0e14]">
-                        <pre><code id="source-code-block">// ==UserScript==
-// @name         Tik Downloader (Client)
-// @namespace    http://tampermonkey.net/
-// @version      5.0.0
-// @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
-// @author       Face Off and FStudio
-// @license      MIT
-// @match        https://*.tiktok.com/*
-// @match        https://ofaceoff.github.io/Tiktok-Downloader/*
-// @icon         https://www.tiktok.com/favicon.ico
-// @updateURL    https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js
-// @downloadURL  https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js
-// @grant        GM_xmlhttpRequest
-// @grant        GM_setValue
-// @grant        GM_getValue
-// @grant        GM_download
-// @grant        GM_registerMenuCommand
-// @grant        GM_unregisterMenuCommand
-// @connect      raw.githubusercontent.com
-// @connect      www.tikwm.com
-// @noframes
-// ==/UserScript==
-
-(function () {
-    'use strict';
-
-    const CONFIG = {
-        REPO_URL: 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.user.js',
-        CACHE_VER_KEY: 'tikDownloader_version',
-        CACHE_CODE_KEY: 'tikDownloader_code'
-    };
-
-    const isPt = (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
-
-    const i18n = {
-        updated: (ver) =&gt; isPt
-            ? `Tik Downloader atualizado para a v${ver}`
-            : `Tik Downloader updated to v${ver}`
-    };
-
-    const showToast = (version) =&gt; {
-        const toast = document.createElement('div');
-
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: rgba(22, 24, 35, 0.95);
-            backdrop-filter: blur(5px);
-            color: #00c851;
-            border-left: 4px solid #00c851;
-            padding: 12px 16px 12px 20px;
-            border-radius: 8px;
-            font: 600 14px system-ui, -apple-system, sans-serif;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-            z-index: 9999999;
-            opacity: 0;
-            transform: translateY(-20px);
-            transition: opacity 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        `;
-
-        const msg = document.createElement('span');
-        msg.textContent = i18n.updated(version);
-
-        const closeBtn = document.createElement('div');
-        closeBtn.innerHTML = `&lt;svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"&gt;&lt;line x1="18" y1="6" x2="6" y2="18"&gt;&lt;/line&gt;&lt;line x1="6" y1="6" x2="18" y2="18"&gt;&lt;/line&gt;&lt;/svg&gt;`;
-        closeBtn.style.cssText = `
-            cursor: pointer;
-            opacity: 0.6;
-            transition: opacity 0.2s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        `;
-
-        closeBtn.onmouseover = () =&gt; closeBtn.style.opacity = '1';
-        closeBtn.onmouseout = () =&gt; closeBtn.style.opacity = '0.6';
-
-        toast.appendChild(msg);
-        toast.appendChild(closeBtn);
-        document.body.appendChild(toast);
-
-        requestAnimationFrame(() =&gt; {
-            toast.style.opacity = '1';
-            toast.style.transform = 'translateY(0)';
-        });
-
-        const removeToast = () =&gt; {
-            toast.style.opacity = '0';
-            toast.style.transform = 'translateY(-20px)';
-            setTimeout(() =&gt; toast.remove(), 400);
-        };
-
-        const timer = setTimeout(removeToast, 30000);
-
-        closeBtn.onclick = () =&gt; {
-            clearTimeout(timer);
-            removeToast();
-        };
-    };
-
-    const isValidCore = (code) =&gt; typeof code === 'string' &amp;&amp; code.includes('==UserScript==') &amp;&amp; /@version\s+[0-9.]+/.test(code);
-
-    const executeScript = (code) =&gt; {
-        try {
-            eval(code);
-        } catch (err) {
-            console.error('[TikDownloader] Core execution failed:', err);
-        }
-    };
-
-    const init = () =&gt; {
-        const localVer = GM_getValue(CONFIG.CACHE_VER_KEY, '0.0.0');
-        const localCode = GM_getValue(CONFIG.CACHE_CODE_KEY, '');
-
-        if (localCode) executeScript(localCode);
-
-        GM_xmlhttpRequest({
-            method: 'GET',
-            url: `${CONFIG.REPO_URL}?t=${Date.now()}`,
-            timeout: 15000,
-            onload: (res) =&gt; {
-                if (res.status !== 200) {
-                    console.warn('[TikDownloader] Unexpected status checking for updates:', res.status);
-                    return;
-                }
-
-                const code = res.responseText;
-                if (!isValidCore(code)) return;
-
-                const versionMatch = code.match(/@version\s+([0-9.]+)/);
-                const remoteVer = versionMatch[1];
-
-                if (remoteVer !== localVer) {
-                    GM_setValue(CONFIG.CACHE_VER_KEY, remoteVer);
-                    GM_setValue(CONFIG.CACHE_CODE_KEY, code);
-                    executeScript(code);
-                    showToast(remoteVer);
-                }
-            },
-            onerror: (err) =&gt; console.error('[TikDownloader] Update check failed:', err),
-            ontimeout: () =&gt; console.error('[TikDownloader] Update check timed out.')
-        });
-    };
-
-    init();
-})();
-</code></pre>
+                        <pre><code id="source-code-block">Carregando...</code></pre>
                     </div>
                 </div>
 
@@ -1041,6 +891,8 @@
                 tut_3_title: "3. Instalação Manual",
                 tut_3_desc: "Prefere o método raiz? Crie um novo script no painel do Tampermonkey, apague tudo que estiver lá e cole o <strong>Client Loader</strong> abaixo:",
                 tut_3_copy: "Copiar Código",
+                tut_3_loading: "Carregando o código-fonte mais recente direto do GitHub...",
+                tut_3_fetch_error: "Não foi possível carregar o código automaticamente. Veja o arquivo direto no GitHub.",
                 tut_4_title: "4. Verificação & Suporte",
                 tut_4_desc: "Após a instalação, dê um <strong>F5</strong> nesta página ou acesse o seu TikTok. Nossa aplicação deverá aparecer na lateral esquerda da tela. Se apareceu, parabéns! Você está com a última versão funcionando perfeitamente.",
                 tut_4_box_title: "Não apareceu ou deu algum erro?",
@@ -1128,6 +980,8 @@
                 tut_3_title: "3. Manual Installation",
                 tut_3_desc: "Prefer the root method? Create a new script in the Tampermonkey dashboard, delete everything there, and paste the <strong>Client Loader</strong> below:",
                 tut_3_copy: "Copy Code",
+                tut_3_loading: "Loading the latest source code straight from GitHub...",
+                tut_3_fetch_error: "Could not load the code automatically. View the file directly on GitHub.",
                 tut_4_title: "4. Verification & Support",
                 tut_4_desc: "After installation, press <strong>F5</strong> on this page or visit TikTok. Our application should appear on the left side of the screen. If it did, congrats! You have the latest version running perfectly.",
                 tut_4_box_title: "Didn't appear or got an error?",
@@ -1141,6 +995,11 @@
 
         let currentLang = localStorage.getItem('tik_lang') || (navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en');
 
+        let cachedLiveVersion = null;
+        let versionFetchStarted = false;
+        let sourceCodeText = null;
+        let sourceCodeFetchStarted = false;
+
         function applyTranslations() {
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
@@ -1153,6 +1012,7 @@
             document.documentElement.lang = currentLang;
 
             fetchVersion();
+            fetchSourceCode();
         }
 
         function toggleLanguage() {
@@ -1169,10 +1029,6 @@
             document.querySelectorAll('.tab-content').forEach(tab => {
                 tab.classList.remove('active');
             });
-            // display:none -> block and opacity:0 -> 1 both come from the same "active"
-            // class, so without this the fade never had a frame to transition from; this
-            // pins opacity at 0 for one tick so the CSS transition actually has somewhere
-            // to animate from, same trick toggleMobileMenu already uses below.
             target.style.opacity = '0';
             target.classList.add('active');
             setTimeout(() => { target.style.opacity = ''; }, 10);
@@ -1205,7 +1061,7 @@
         let navScrolled = false;
         window.addEventListener('scroll', () => {
             const scrolled = window.scrollY > 20;
-            if (scrolled === navScrolled) return; // skip redundant class churn on every scroll tick
+            if (scrolled === navScrolled) return;
             navScrolled = scrolled;
             const nav = document.getElementById('navbar');
             if (scrolled) {
@@ -1267,9 +1123,6 @@
             }, 2000);
         }
 
-        let cachedLiveVersion = null;
-        let versionFetchStarted = false;
-
         function renderVersionBadge() {
             const el = document.getElementById('current-version-display');
             if (!el) return;
@@ -1298,6 +1151,51 @@
             } catch (error) {
             }
             renderVersionBadge();
+        }
+
+        function renderSourceCode() {
+            const el = document.getElementById('source-code-block');
+            if (!el) return;
+            if (sourceCodeText) {
+                el.textContent = sourceCodeText;
+            } else {
+                el.textContent = translations[currentLang].tut_3_loading;
+            }
+        }
+
+        async function fetchSourceCode() {
+            renderSourceCode();
+            if (sourceCodeFetchStarted) return;
+            sourceCodeFetchStarted = true;
+            try {
+                const url = 'https://raw.githubusercontent.com/OFaceOff/Tiktok-Downloader/main/tikdownloader.client.user.js';
+                const response = await fetch(url + '?t=' + new Date().getTime());
+                if (response.ok) {
+                    const text = await response.text();
+                    if (text && text.includes('==UserScript==')) {
+                        sourceCodeText = text;
+                    }
+                }
+            } catch (error) {
+            }
+            if (sourceCodeText) {
+                renderSourceCode();
+            } else {
+                const el = document.getElementById('source-code-block');
+                if (el) {
+                    el.textContent = '';
+                    const msg = document.createElement('span');
+                    msg.textContent = translations[currentLang].tut_3_fetch_error + ' ';
+                    const link = document.createElement('a');
+                    link.href = 'https://github.com/OFaceOff/Tiktok-Downloader/blob/main/tikdownloader.client.user.js';
+                    link.target = '_blank';
+                    link.rel = 'noopener noreferrer';
+                    link.className = 'underline text-primary';
+                    link.textContent = 'GitHub';
+                    el.appendChild(msg);
+                    el.appendChild(link);
+                }
+            }
         }
 
         let isMockupAnimating = false;
