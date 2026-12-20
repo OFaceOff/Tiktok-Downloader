@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader (Client)
 // @namespace    http://tampermonkey.net/
-// @version      5.0.0
+// @version      5.0.1
 // @description  Client Loader for Tik Downloader. Handles OTA updates and injection.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -30,7 +30,36 @@
         CACHE_CODE_KEY: 'tikDownloader_code'
     };
 
-    const isPt = (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
+    const LANG_KEY = 'tikDownloader_lang';
+    const DOCK_POS_KEY = 'tikDownloader_dockPos';
+    const langPref = GM_getValue(LANG_KEY, 'auto');
+    const isPt = langPref === 'pt'
+        ? true
+        : langPref === 'en'
+            ? false
+            : (navigator.language || navigator.userLanguage).toLowerCase().startsWith('pt');
+
+    const cycleLang = () => {
+        const next = langPref === 'auto' ? 'pt' : langPref === 'pt' ? 'en' : 'auto';
+        GM_setValue(LANG_KEY, next);
+        location.reload();
+    };
+
+    const resetDockPosition = () => {
+        GM_setValue(DOCK_POS_KEY, '');
+        location.reload();
+    };
+
+    if (typeof GM_registerMenuCommand === 'function') {
+        const langLabel = langPref === 'pt'
+            ? '🌐 Idioma/Language: Português'
+            : langPref === 'en'
+                ? '🌐 Idioma/Language: English'
+                : '🌐 Idioma/Language: Automático/Auto';
+        const posLabel = isPt ? '📍 Resetar posição do ícone' : '📍 Reset icon position';
+        GM_registerMenuCommand(langLabel, cycleLang);
+        GM_registerMenuCommand(posLabel, resetDockPosition);
+    }
 
     const i18n = {
         updated: (ver) => isPt

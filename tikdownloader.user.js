@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      5.0.0
+// @version      5.0.1
 // @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator that stays accurate even if you switch videos mid-download.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -12,8 +12,6 @@
 // @grant        GM_download
 // @grant        GM_setValue
 // @grant        GM_getValue
-// @grant        GM_registerMenuCommand
-// @grant        GM_unregisterMenuCommand
 // @connect      www.tikwm.com
 // @noframes
 // ==/UserScript==
@@ -71,34 +69,7 @@
         modalClose: isPt ? "Fechar" : "Close"
     };
 
-    const cycleLang = () => {
-        const next = langPref === 'auto' ? 'pt' : langPref === 'pt' ? 'en' : 'auto';
-        gmSet(LANG_KEY, next);
-        location.reload();
-    };
-
-    const resetDockPosition = () => {
-        gmSet(DOCK_POS_KEY, '');
-        location.reload();
-    };
-
-    if (typeof GM_registerMenuCommand === 'function') {
-        if (typeof GM_unregisterMenuCommand === 'function' && Array.isArray(window.__tikDownloaderMenuIds)) {
-            window.__tikDownloaderMenuIds.forEach((id) => { try { GM_unregisterMenuCommand(id); } catch (e) {} });
-        }
-        const langLabel = langPref === 'pt'
-            ? '🌐 Idioma/Language: Português'
-            : langPref === 'en'
-                ? '🌐 Idioma/Language: English'
-                : '🌐 Idioma/Language: Automático/Auto';
-        const posLabel = isPt ? '📍 Resetar posição do ícone' : '📍 Reset icon position';
-        window.__tikDownloaderMenuIds = [
-            GM_registerMenuCommand(langLabel, cycleLang),
-            GM_registerMenuCommand(posLabel, resetDockPosition)
-        ];
-    }
-
-    const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
+const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
     const icons = {
         tiktok: `<svg ${svgConfig} viewBox="0 0 448 512"><path d="M448 209.91a210.06 210.06 0 0 1-122.77-39.25V349.38A162.55 162.55 0 1 1 185 188.31V278.2a74.62 74.62 0 1 0 52.23 71.18V0l88 0a121.18 121.18 0 0 0 1.86 22.17h0A122.18 122.18 0 0 0 381 102.39a121.43 121.43 0 0 0 67 20.14Z"/></svg>`,
         loading: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></path></svg>`,
@@ -337,6 +308,7 @@
         dock.style.left = pos.left + 'px';
         dock.style.top = pos.top + 'px';
         dock.style.bottom = 'auto';
+        if (progressPanel.style.visibility === 'visible') positionProgressPanel();
     };
 
     const onDragEnd = () => {
@@ -357,6 +329,26 @@
         dock.style.left = pos.left + 'px';
         dock.style.top = pos.top + 'px';
         dock.style.bottom = 'auto';
+        if (progressPanel.style.visibility === 'visible') positionProgressPanel();
+    };
+
+    const PANEL_GAP = 10;
+    const positionProgressPanel = () => {
+        const dockRect = dock.getBoundingClientRect();
+        const panelRect = progressPanel.getBoundingClientRect();
+        const panelWidth = panelRect.width || 220;
+        const panelHeight = panelRect.height || 70;
+
+        let left = dockRect.left + (dockRect.width / 2) - (panelWidth / 2);
+        left = Math.min(Math.max(4, left), window.innerWidth - panelWidth - 4);
+
+        let top = dockRect.top - panelHeight - PANEL_GAP;
+        if (top < 4) top = dockRect.bottom + PANEL_GAP;
+        top = Math.min(Math.max(4, top), window.innerHeight - panelHeight - 4);
+
+        progressPanel.style.left = left + 'px';
+        progressPanel.style.top = top + 'px';
+        progressPanel.style.bottom = 'auto';
     };
 
     btn.addEventListener('mousedown', (e) => {
@@ -380,6 +372,7 @@
     let hideTimer = null;
     const updateUI = (text, percent, color = '#fe2c55') => {
         clearTimeout(hideTimer);
+        if (progressPanel.style.visibility !== 'visible') positionProgressPanel();
         progressPanel.style.opacity = '1';
         progressPanel.style.visibility = 'visible';
         progressText.innerText = text;
