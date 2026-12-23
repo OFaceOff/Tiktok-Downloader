@@ -33,11 +33,13 @@
 - Download photo posts (slideshows), with a picker to choose individual photos or grab them all
 - Optional one-click download of the video's thumbnail alongside the video
 - Movable icon: hold and drag the main button to any corner of the screen if it is covering something, with a one-click reset from the Tampermonkey menu
+- Dark (default) and Light theme for the photo picker and the notification panel, switchable from the Tampermonkey menu
 - Automatic language detection (Portuguese/English), with a manual override in the Tampermonkey menu for browsers set to a different language than the one you actually speak
 - Real-time progress bar and clear, readable error messages
 - A quick success flash followed by a muted icon color with a small checkmark badge, hinting that the post you're looking at was already downloaded
 - Smart file naming based on the creator's handle and post id
-- Automatic updates through the Client version
+- Automatic updates through the Client version, including a heads-up with a one-click link whenever a newer Client release is available
+- Built-in download fallback, so videos and photos still save even where Tampermonkey's native download API misbehaves (notably on Safari)
 
 ## 📦 Project Structure
 
@@ -52,7 +54,7 @@
 | | Client | Standalone |
 |---|:---:|:---:|
 | Download without watermark, HD | ✅ | ✅ |
-| Photo mode, thumbnail, movable icon, language menu | ✅ | ✅ |
+| Photo mode, thumbnail, movable icon, theme, language menu | ✅ | ✅ |
 | Automatic updates | ✅ | ❌ |
 | Local cache of the downloader code | ✅ | ❌ |
 
@@ -75,14 +77,20 @@
 
 | Grant | What it's for |
 |---|---|
-| `GM_xmlhttpRequest` | Talking to the TikWM API (and, for the Client, fetching updates from GitHub) |
-| `GM_download` | Saving the video, thumbnail or photos to your computer |
-| `GM_setValue` / `GM_getValue` | Remembering your thumbnail toggle, icon position and language choice locally |
-| `GM_registerMenuCommand` | Adding the language and "reset icon position" options to Tampermonkey's menu |
+| `GM_xmlhttpRequest` | Talking to the TikWM API, fetching updates from GitHub (Client), and downloading the file's bytes directly whenever the download fallback kicks in |
+| `GM_download` | Saving the video, thumbnail or photos to your computer; the first choice, with an automatic fallback if it fails or isn't available |
+| `GM_setValue` / `GM_getValue` | Remembering your thumbnail toggle, icon position, language and theme choice locally |
+| `GM_registerMenuCommand` | Adding the language, theme and "reset icon position" options to Tampermonkey's menu |
+
+> The Client also requests `@connect *`. TikTok's media is served from rotating, unpredictable CDN domains, and this is what lets the download fallback above reach whichever host a given file happens to be on.
+
+## 🛡️ Browser compatibility
+
+Tampermonkey's native download API isn't fully reliable on every browser, Safari in particular, where it can silently fail, hang or report an error with no file ever saved. When that happens, Tik Downloader automatically falls back to fetching the file's bytes directly and triggers your browser's own save dialog, so the download still completes. This is automatic and needs no action on your part.
 
 ## 🔄 Automatic Updates
 
-The Client version checks GitHub for new releases, downloads them, stores them locally and runs the newest one automatically, with a small toast notifying you when an update was applied.
+The Client version checks GitHub for new releases of the core script, downloads them, stores them locally and runs the newest one automatically, with a small toast notifying you when an update was applied. The Client also checks whether a newer version of itself is available and, if so, shows a notification with a one-click link to install it (Tampermonkey will ask you to confirm, since this installs a new script version).
 
 ## 🔒 Privacy
 
@@ -110,11 +118,13 @@ Questions, bug reports, suggestions or even complaints are all welcome. Feel fre
 - Download de posts de foto (slideshow), com seletor para escolher fotos individuais ou baixar todas de uma vez
 - Opção de baixar também a miniatura (thumbnail) do vídeo com um clique
 - Ícone móvel: segure e arraste o botão principal para qualquer canto da tela caso ele esteja tampando algo, com reset em um clique pelo menu do Tampermonkey
+- Tema Escuro (padrão) e Claro para o seletor de fotos e o painel de notificação, trocável pelo menu do Tampermonkey
 - Detecção automática de idioma (Português/Inglês), com opção manual no menu do Tampermonkey para quem usa o navegador em outro idioma mas fala português
 - Barra de progresso em tempo real e mensagens de erro claras
 - Um flash rápido de sucesso seguido de uma cor mais apagada no ícone com uma bolinha de check, indicando que aquele post já foi baixado
 - Nomeação inteligente dos arquivos com base no usuário e no id do post
-- Atualizações automáticas através da versão Client
+- Atualizações automáticas através da versão Client, incluindo um aviso com link de um clique sempre que uma versão mais nova do Client estiver disponível
+- Fallback de download embutido, garantindo que vídeos e fotos continuem sendo salvos mesmo quando a API nativa de download do Tampermonkey falha (principalmente no Safari)
 
 ## 📦 Estrutura do Projeto
 
@@ -129,7 +139,7 @@ Questions, bug reports, suggestions or even complaints are all welcome. Feel fre
 | | Client | Standalone |
 |---|:---:|:---:|
 | Download sem marca d'água, em HD | ✅ | ✅ |
-| Modo foto, miniatura, ícone móvel, menu de idioma | ✅ | ✅ |
+| Modo foto, miniatura, ícone móvel, tema, menu de idioma | ✅ | ✅ |
 | Atualizações automáticas | ✅ | ❌ |
 | Cache local do código do downloader | ✅ | ❌ |
 
@@ -152,14 +162,20 @@ Questions, bug reports, suggestions or even complaints are all welcome. Feel fre
 
 | Permissão | Para que serve |
 |---|---|
-| `GM_xmlhttpRequest` | Conversar com a API do TikWM (e, no Client, buscar atualizações no GitHub) |
-| `GM_download` | Salvar o vídeo, a miniatura ou as fotos no seu computador |
-| `GM_setValue` / `GM_getValue` | Lembrar localmente o toggle de miniatura, a posição do ícone e o idioma escolhido |
-| `GM_registerMenuCommand` | Adicionar as opções de idioma e "resetar posição do ícone" ao menu do Tampermonkey |
+| `GM_xmlhttpRequest` | Conversar com a API do TikWM, buscar atualizações no GitHub (Client) e baixar os bytes do arquivo diretamente sempre que o fallback de download entra em ação |
+| `GM_download` | Salvar o vídeo, a miniatura ou as fotos no seu computador; primeira opção, com fallback automático caso falhe ou não esteja disponível |
+| `GM_setValue` / `GM_getValue` | Lembrar localmente o toggle de miniatura, a posição do ícone, o idioma e o tema escolhidos |
+| `GM_registerMenuCommand` | Adicionar as opções de idioma, tema e "resetar posição do ícone" ao menu do Tampermonkey |
+
+> O Client também pede `@connect *`. A mídia do TikTok é servida por domínios de CDN que mudam e são imprevisíveis, e é isso que permite ao fallback de download acima alcançar qualquer host em que um arquivo esteja.
+
+## 🛡️ Compatibilidade entre navegadores
+
+A API nativa de download do Tampermonkey não é totalmente confiável em todos os navegadores, principalmente no Safari, onde ela pode falhar silenciosamente, travar ou retornar erro sem nenhum arquivo ser salvo. Quando isso acontece, o Tik Downloader cai automaticamente para baixar os bytes do arquivo diretamente e aciona o diálogo de salvar do próprio navegador, garantindo que o download seja concluído. Isso é automático e não exige nenhuma ação sua.
 
 ## 🔄 Atualizações Automáticas
 
-A versão Client verifica automaticamente novas versões no GitHub, baixa, armazena localmente e executa a mais recente, com um aviso rápido na tela quando uma atualização é aplicada.
+A versão Client verifica automaticamente novas versões do script principal no GitHub, baixa, armazena localmente e executa a mais recente, com um aviso rápido na tela quando uma atualização é aplicada. O Client também verifica se existe uma versão mais nova dele mesmo e, se tiver, mostra uma notificação com um link de um clique para instalar (o Tampermonkey vai pedir sua confirmação, já que isso instala uma nova versão do script).
 
 ## 🔒 Privacidade
 
