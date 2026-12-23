@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Tik Downloader
 // @namespace    http://tampermonkey.net/
-// @version      5.0.2
+// @version      5.0.3
 // @description  Download TikTok videos and photo posts without watermark. Real-time progress, photo picker, optional thumbnail download, movable icon, manual language override and an already-downloaded indicator that stays accurate even if you switch videos mid-download.
 // @author       Face Off and FStudio
 // @license      MIT
@@ -13,6 +13,7 @@
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @connect      www.tikwm.com
+// @connect      *
 // @noframes
 // ==/UserScript==
 
@@ -518,18 +519,85 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
         });
     });
 
-    const gmDownloadAsync = (url, name, onprogress) => new Promise((resolve, reject) => {
+    const blobDownload = (url, name, onprogress, mimeType) => new Promise((resolve, reject) => {
+        const saveBlob = (blob) => {
+            const blobUrl = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = blobUrl;
+            anchor.download = name;
+            anchor.style.display = 'none';
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            resolve();
+        };
+
+        if (typeof GM_xmlhttpRequest === 'function') {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url,
+                responseType: 'arraybuffer',
+                timeout: 120000,
+                onprogress: (e) => { if (onprogress) onprogress(e); },
+                onload: (response) => {
+                    if (response.status < 200 || response.status >= 300) { reject({ kind: 'http', status: response.status }); return; }
+                    const bytes = response.response;
+                    if (!bytes || !bytes.byteLength) { reject({ kind: 'empty' }); return; }
+                    saveBlob(new Blob([bytes], { type: mimeType }));
+                },
+                onerror: () => reject({ kind: 'network' }),
+                ontimeout: () => reject({ kind: 'timeout' }),
+                onabort: () => reject({ kind: 'abort' })
+            });
+            return;
+        }
+
+        if (typeof fetch !== 'function') { reject({ kind: 'unsupported' }); return; }
+        const controller = new AbortController();
+        const guard = setTimeout(() => controller.abort(), 120000);
+        fetch(url, { signal: controller.signal })
+            .then((response) => {
+                if (!response.ok) throw { kind: 'http', status: response.status };
+                return response.arrayBuffer();
+            })
+            .then((bytes) => {
+                if (!bytes.byteLength) throw { kind: 'empty' };
+                saveBlob(new Blob([bytes], { type: mimeType }));
+            })
+            .catch(reject)
+            .finally(() => clearTimeout(guard));
+    });
+
+    const gmDownloadAsync = (url, name, onprogress, mimeType = 'video/mp4') => new Promise((resolve, reject) => {
+        if (typeof GM_download !== 'function') {
+            blobDownload(url, name, onprogress, mimeType).then(resolve, reject);
+            return;
+        }
+
         let settled = false;
+        const fallback = () => blobDownload(url, name, onprogress, mimeType).then(resolve, reject);
         const guard = setTimeout(() => {
-            if (!settled) { settled = true; reject({ kind: 'timeout' }); }
+            if (!settled) { settled = true; fallback(); }
         }, 45000);
-        GM_download({
-            url,
-            name,
-            onprogress: (e) => { if (onprogress) onprogress(e); },
-            onload: () => { if (!settled) { settled = true; clearTimeout(guard); resolve(); } },
-            onerror: (err) => { if (!settled) { settled = true; clearTimeout(guard); reject(err); } }
-        });
+
+        try {
+            GM_download({
+                url,
+                name,
+                onprogress: (e) => { if (!settled && onprogress) onprogress(e); },
+                onload: () => { if (!settled) { settled = true; clearTimeout(guard); resolve(); } },
+                onerror: (err) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(guard);
+                    if (isUserCancelled(err)) { reject(err); return; }
+                    fallback();
+                }
+            });
+        } catch (err) {
+            if (!settled) { settled = true; clearTimeout(guard); fallback(); }
+        }
     });
 
     const normalizeImages = (rawImages) => rawImages.map((item) => {
@@ -686,7 +754,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
                 count++;
                 statusLine.textContent = i18n.modalProgress(count, order.length);
                 try {
-                    await gmDownloadAsync(images[idx].url, `${baseName}_photo${idx + 1}.jpg`);
+                    await gmDownloadAsync(images[idx].url, `${baseName}_photo${idx + 1}.jpg`, null, 'image/jpeg');
                     ok++;
                 } catch (e) {}
             }
@@ -782,7 +850,7 @@ const svgConfig = 'width="24" height="24" viewBox="0 0 512 512" fill="white"';
 
         if (willDownloadThumb) {
             updateUI(i18n.downloadingThumb, 90);
-            try { await gmDownloadAsync(coverUrl, `${baseName}_thumb.jpg`); }
+            try { await gmDownloadAsync(coverUrl, `${baseName}_thumb.jpg`, null, 'image/jpeg'); }
             catch (e) {}
         }
 
